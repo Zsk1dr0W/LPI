@@ -145,8 +145,8 @@ Si se ejecuta por SSH, el script lo detecta y conserva SSH para no cortar la con
 
 | Sección | Comprueba |
 |---|---|
-| Secure Boot y NVIDIA | Secure Boot, clave inscrita, firma del módulo, `nvidia-smi`, ausencia de nouveau, opciones para Wayland y tipo de sesión |
-| Hardware | Gráficos Intel, audio SOF y firmware de los amplificadores Cirrus, Bluetooth y cámara |
+| Secure Boot y NVIDIA | Secure Boot, clave inscrita, firma del módulo, `nvidia-smi`, ausencia de nouveau, ahorro de energía (RTD3), opciones para Wayland y tipo de sesión |
+| Hardware | Gráficos Intel, audio SOF y firmware de los amplificadores Cirrus, audio HDMI de NVIDIA, Bluetooth y cámara |
 | Red y seguridad | WiFi, internet, SSH y firewall |
 | Sistema | Servicios fallidos, paquetes a medias, actualizaciones de firmware en LVFS, errores de firmware o de firma en el kernel |
 | Aplicaciones | Chrome (y que Firefox ya no esté), Claude Code, Antigravity y Codex |
@@ -198,6 +198,8 @@ sudo reboot
 **El módulo de NVIDIA no está firmado con la clave.** `--verificar` muestra el comando exacto para volver a firmarlo.
 
 **El equipo no suspende.** Alguna aplicación lo está impidiendo; lo más habitual es una pestaña de Chrome reproduciendo audio o vídeo, aunque su ventana no esté a la vista. `systemd-inhibit --list` muestra quién bloquea la suspensión.
+
+**No sale sonido por el monitor externo.** El audio HDMI de NVIDIA solo funciona si el monitor tiene altavoces o salida de audio y lo anuncia en su EDID. `--verificar` muestra qué monitor recibe audio; los de oficina sin altavoces, como el HP Z24n G3, no lo anuncian.
 
 **Un componente no se pudo descargar.** Si Chrome, Go, Node.js, Composer u otra herramienta no responden, el script avisa y sigue con el resto. Basta con repetirlo más tarde.
 

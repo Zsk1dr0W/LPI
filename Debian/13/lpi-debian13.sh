@@ -927,6 +927,11 @@ verificar() {
   if mod=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>&1); then ok "$mod"
   else mal "nvidia-smi no responde"; fi
   if [[ -d /sys/module/nouveau ]]; then mal "nouveau está cargado"; else ok "nouveau no está cargado"; fi
+  if grep -qs 'Runtime D3 status: *Enabled' /proc/driver/nvidia/gpus/*/power; then
+    ok "Ahorro de energía de NVIDIA (RTD3): se apaga cuando no se usa"
+  else
+    ojo "Ahorro de energía de NVIDIA (RTD3) inactivo: la GPU gasta batería aunque no se use"
+  fi
   if grep -qs 'PreserveVideoMemoryAllocations: 1' /proc/driver/nvidia/params &&
     [[ ! -r /sys/module/nvidia_drm/parameters/modeset || $(</sys/module/nvidia_drm/parameters/modeset) == Y ]]; then
     ok "NVIDIA lista para Wayland (modeset y memoria de vídeo)"
@@ -943,6 +948,13 @@ verificar() {
   titulo "Hardware"
   if [[ -d /sys/module/i915 ]]; then ok "Intel Iris Xe (i915)"; else mal "i915 no está cargado"; fi
   if grep -q sof /proc/asound/cards 2>/dev/null; then ok "Audio Intel SOF"; else mal "No aparece la tarjeta de sonido Intel"; fi
+  # Audio por el HDMI de la NVIDIA: solo hay si el monitor conectado tiene
+  # altavoces (lo anuncia en su EDID y llega como ELD).
+  if [[ -d /proc/asound/NVidia ]]; then
+    d=$(grep -hs 'monitor_name' /proc/asound/NVidia/eld* | sed 's/monitor_name[[:space:]]*//' | grep . | paste -sd, || true)
+    if [[ -n $d ]]; then ok "Audio HDMI por NVIDIA: $d"
+    else aviso "Audio HDMI por NVIDIA disponible; ningún monitor con altavoces conectado a su HDMI"; fi
+  fi
   if [[ ! -d /sys/module/snd_hda_scodec_cs35l41 ]]; then mal "Amplificadores Cirrus sin cargar"
   elif cirrus_firmware_cargado; then ok "Amplificadores Cirrus CS35L41 con su firmware (protección de altavoces)"
   else ojo "Amplificadores Cirrus sin firmware DSP: el sonido de los altavoces será bajo"; fi

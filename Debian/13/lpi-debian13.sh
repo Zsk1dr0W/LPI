@@ -131,6 +131,12 @@ apt_instalar() {
     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
 }
 
+# Desinstala paquetes y las dependencias que quedan huérfanas por ello.
+purgar() {
+  ejecutar env DEBIAN_FRONTEND=noninteractive apt-get purge -y "$@"
+  ejecutar env DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y
+}
+
 respaldar() {
   local origen=$1
   [[ -e $origen ]] || return 0
@@ -530,7 +536,7 @@ paso_chrome() {
   ok "Chrome es el navegador predeterminado"
   # Versiones anteriores del script instalaban Firefox; con Chrome ya no hace falta.
   if instalado firefox-esr; then
-    ejecutar env DEBIAN_FRONTEND=noninteractive apt-get purge -y "${PKG_FIREFOX[@]}"
+    purgar "${PKG_FIREFOX[@]}"
     ok "Firefox desinstalado (tus perfiles en ~/.mozilla no se tocan)"
   fi
 }
@@ -634,7 +640,7 @@ paso_php_postgresql() {
   # como recomendado (si se instaló a mano, apt lo marca como manual).
   if dpkg-query -W -f='${Status}' sysstat 2>/dev/null | grep -q 'ok installed' &&
     apt-mark showauto sysstat 2>/dev/null | grep -qx sysstat; then
-    ejecutar env DEBIAN_FRONTEND=noninteractive apt-get purge -y sysstat
+    purgar sysstat
     ok "sysstat eliminado (lo había traído PostgreSQL como recomendado)"
   fi
   ejecutar systemctl enable --now postgresql

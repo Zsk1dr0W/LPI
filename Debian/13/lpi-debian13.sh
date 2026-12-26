@@ -200,6 +200,24 @@ paso_repositorios() {
     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
 }
 
+# ----------------------------------------------------------------- firmware
+
+# fwupd consulta LVFS cada hora; nunca instala nada por su cuenta. El paquete
+# firmado permite actualizar firmware UEFI con Secure Boot activo.
+PKG_FIRMWARE=(fwupd fwupd-amd64-signed udisks2)
+
+paso_firmware() {
+  titulo "Actualizaciones de firmware (fwupd y LVFS)"
+  apt_instalar --no-install-recommends "${PKG_FIRMWARE[@]}"
+  ejecutar systemctl enable --now fwupd-refresh.timer
+  if ((SIMULAR)); then echo "  [simular] fwupdmgr refresh"; return; fi
+  if fwupdmgr refresh --force >/dev/null 2>&1; then
+    ok "Catálogo de LVFS descargado; se revisa cada hora"
+  else
+    aviso "No se pudo consultar LVFS ahora; el temporizador lo intentará cada hora"
+  fi
+}
+
 # ------------------------------------------------------ NVIDIA + Secure Boot
 
 huella_cert() {
@@ -888,6 +906,17 @@ verificar() {
   malos=$(systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')
   if [[ -z $malos ]]; then ok "Sin servicios fallidos"; else mal "Servicios fallidos: $malos"; fi
   if [[ -z $(dpkg --audit 2>&1) ]]; then ok "Sin paquetes rotos"; else mal "Hay paquetes a medias: sudo dpkg --configure -a"; fi
+  if command -v fwupdmgr >/dev/null; then
+    d=0
+    timeout 90 fwupdmgr get-updates --no-unreported-check --no-metadata-check >/dev/null 2>&1 || d=$?
+    case $d in
+      0) ojo "Hay actualizaciones de firmware. Para verlas: fwupdmgr get-updates; para instalarlas: sudo fwupdmgr update" ;;
+      2) ok "Firmware sin actualizaciones pendientes en LVFS" ;;
+      *) aviso "No se pudo consultar LVFS (sin red o sin catálogo todavía)" ;;
+    esac
+  else
+    ojo "fwupd no está instalado"
+  fi
   if disco_sin_tamano; then
     d=$(udisks_corregido_disponible)
     if dpkg --compare-versions "$(dpkg-query -W -f='${Version}' udisks2 2>/dev/null)" ge "$UDISKS_CORREGIDO"; then
@@ -1007,6 +1036,7 @@ main() {
   titulo "Paquetes base, firmware, audio y energía"
   apt_instalar "${PKG_BASE[@]}"
   if ((EXTRAS)); then apt_instalar "${PKG_EXTRAS[@]}"; fi
+  paso_firmware
   paso_nvidia
   paso_escritorio
   paso_ajustes_gnome

@@ -62,6 +62,7 @@ sudo bash lpi-debian13.sh --verificar
 |---|---|
 | Repositorios | Activa `contrib`, `non-free` y `non-free-firmware`, y actualiza el sistema |
 | Firmware | Microcódigo Intel, WiFi, gráficos Intel, audio Cirrus CS35L41 y SOF |
+| Actualizaciones de firmware | `fwupd`, que consulta LVFS cada hora; nunca instala nada sin que lo pidas. Incluye el componente firmado para actualizar firmware UEFI con Secure Boot |
 | NVIDIA | Driver con DKMS firmado para Secure Boot, `modeset` y conservación de la memoria de vídeo al suspender |
 | Audio | PipeWire y WirePlumber, con soporte Bluetooth |
 | Energía | `thermald`, `power-profiles-daemon` y `fstrim` semanal |
@@ -144,7 +145,7 @@ Si se ejecuta por SSH, el script lo detecta y conserva SSH para no cortar la con
 | Secure Boot y NVIDIA | Secure Boot, clave inscrita, firma del módulo, `nvidia-smi`, ausencia de nouveau, opciones para Wayland y tipo de sesión |
 | Hardware | Gráficos Intel, audio SOF y firmware de los amplificadores Cirrus, Bluetooth y cámara |
 | Red y seguridad | WiFi, internet, SSH y firewall |
-| Sistema | Servicios fallidos, paquetes a medias, errores de firmware o de firma en el kernel |
+| Sistema | Servicios fallidos, paquetes a medias, actualizaciones de firmware en LVFS, errores de firmware o de firma en el kernel |
 | Aplicaciones | Chrome, Claude Code, Antigravity y Codex |
 | Desarrollo | Cada herramienta, y que PostgreSQL esté activo solo en `localhost` |
 
@@ -188,6 +189,17 @@ sudo reboot
 **El módulo de NVIDIA no está firmado con la clave.** `--verificar` muestra el comando exacto para volver a firmarlo.
 
 **Un componente no se pudo descargar.** Si Chrome, Go, Node.js, Composer u otra herramienta no responden, el script avisa y sigue con el resto. Basta con repetirlo más tarde.
+
+## Actualizar firmware
+
+`--verificar` avisa cuando LVFS publica firmware nuevo para algún componente del equipo. Para revisarlo e instalarlo:
+
+```bash
+fwupdmgr get-updates      # qué hay disponible
+sudo fwupdmgr update      # instalarlo (con el cargador conectado)
+```
+
+Hoy LVFS no tiene firmware para este modelo ni para su SSD: HP distribuye las actualizaciones de BIOS de la serie ENVY con sus herramientas de Windows. fwupd queda instalado por si eso cambia.
 
 ## Problemas conocidos
 

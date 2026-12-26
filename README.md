@@ -13,6 +13,7 @@ LPI reúne scripts de post-instalación probados en un mismo equipo, el **HP ENV
 | Distribución | Versión | Script | Estado |
 |---|---|---|---|
 | Debian | [13 (Trixie)](Debian/13/README.md) | `lpi-debian13.sh` | Probado con GNOME · `--verificar` sin fallos ni avisos |
+| Debian | [14 (Forky)](Debian/14/README.md) | `lpi-debian14.sh` | En preparación |
 
 Cada carpeta tiene su propia documentación con la instalación paso a paso, las opciones y los problemas conocidos de esa versión.
 

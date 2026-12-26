@@ -7,7 +7,7 @@ Prepara un Debian 13 (Trixie) mínimo en un HP ENVY 16 (Intel 13.ª gen, Iris Xe
 Tras una instalación mínima de Debian, con internet:
 
 ```bash
-wget https://raw.githubusercontent.com/Zsk1dr0W/envy16-debian/main/envy16-debian.sh
+wget -O envy16-debian.sh https://raw.githubusercontent.com/Zsk1dr0W/envy16-debian/main/envy16-debian.sh
 sudo bash envy16-debian.sh
 sudo reboot
 ```
@@ -41,6 +41,8 @@ sudo bash envy16-debian.sh --verificar
 - Pasa el WiFi del instalador a NetworkManager, con la misma red y clave.
 
 Para usar las herramientas de terminal sin reiniciar, ejecuta `source ~/.bashrc`. Después inicia sesión en cada una: `gh auth login`, `claude`, `agy` y `codex`.
+
+Para actualizar el script, repite el mismo `wget -O`: sin `-O`, wget guarda la versión nueva como `envy16-debian.sh.1` y deja la anterior.
 
 ## Opciones
 

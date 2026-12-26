@@ -5,6 +5,7 @@
 #                    con el driver privativo de NVIDIA y Secure Boot activo.
 #
 # Uso (desde tty1, tras una instalación mínima con internet):
+#   wget -O envy16-debian.sh https://raw.githubusercontent.com/Zsk1dr0W/envy16-debian/main/envy16-debian.sh
 #   sudo bash envy16-debian.sh                  Instala todo; pregunta qué escritorio
 #   sudo bash envy16-debian.sh --verificar      Comprueba todo tras reiniciar
 #
@@ -336,11 +337,23 @@ EOF
 
 # Si ya había otro escritorio, deja como gestor de inicio de sesión el del
 # escritorio recién elegido (apt en modo no interactivo conserva el anterior).
-fijar_gestor_sesion() { # paquete unidad
-  local dm=$1 unidad=$2
+# Igual que los paquetes de Debian: display-manager.service enlaza al servicio
+# del gestor (gdm3, sddm y lightdm no se habilitan con systemctl enable).
+fijar_gestor_sesion() { # gdm3 | sddm | lightdm
+  local dm=$1 enlace=/etc/systemd/system/display-manager.service
+  local servicio=/lib/systemd/system/$1.service
+  if [[ $(readlink "$enlace" 2>/dev/null) == "$servicio" &&
+    $(cat /etc/X11/default-display-manager 2>/dev/null) == "/usr/sbin/$dm" ]]; then
+    ok "Pantalla de inicio de sesión: $dm"; return
+  fi
   ejecutar sh -c "echo /usr/sbin/$dm >/etc/X11/default-display-manager"
   ejecutar sh -c "echo '$dm shared/default-x-display-manager select $dm' | debconf-set-selections"
-  ejecutar systemctl enable --force "$unidad"
+  if [[ $(readlink "$enlace" 2>/dev/null) == /dev/null ]]; then
+    aviso "display-manager.service está enmascarado; no lo toco"
+  else
+    ejecutar ln -sf "$servicio" "$enlace"
+    ejecutar systemctl daemon-reload
+  fi
   ok "Pantalla de inicio de sesión: $dm"
 }
 
@@ -357,17 +370,17 @@ paso_escritorio() {
     no) titulo "Escritorio: ninguno"; return ;;
     gnome)    titulo "Escritorio GNOME mínimo"
               apt_instalar --no-install-recommends "${PKG_GNOME[@]}"
-              fijar_gestor_sesion gdm3 gdm.service ;;
+              fijar_gestor_sesion gdm3 ;;
     kde)      titulo "Escritorio KDE Plasma mínimo"
               apt_instalar --no-install-recommends "${PKG_KDE[@]}" "${PKG_ESCRITORIO_COMUN[@]}"
-              fijar_gestor_sesion sddm sddm.service
+              fijar_gestor_sesion sddm
               desactivar_baloo ;;
     xfce)     titulo "Escritorio XFCE mínimo"
               apt_instalar --no-install-recommends "${PKG_XFCE[@]}" "${PKG_ESCRITORIO_COMUN[@]}"
-              fijar_gestor_sesion lightdm lightdm.service ;;
+              fijar_gestor_sesion lightdm ;;
     cinnamon) titulo "Escritorio Cinnamon mínimo"
               apt_instalar --no-install-recommends "${PKG_CINNAMON[@]}" "${PKG_ESCRITORIO_COMUN[@]}"
-              fijar_gestor_sesion lightdm lightdm.service ;;
+              fijar_gestor_sesion lightdm ;;
   esac
   ejecutar systemctl set-default graphical.target
 }

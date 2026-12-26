@@ -923,6 +923,7 @@ SUDO_PWFEEDBACK=/etc/sudoers.d/lpi-pwfeedback
 # desarrollo (un martillo) al estilo de Adwaita. GNOME guarda el icono de
 # cada carpeta con gio, que necesita la sesión gráfica: lo aplica un ayudante
 # al iniciar sesión, una sola vez por usuario (si borras la carpeta, no vuelve).
+# Se asigna por ruta: Nautilus no muestra el icono si se asigna por nombre.
 DEV_CARPETA=Developer
 DEV_ICONO=/usr/share/icons/hicolor/scalable/places/folder-development.svg
 DEV_AYUDANTE=/usr/local/libexec/lpi-carpeta-developer
@@ -951,7 +952,7 @@ DEV_AYUDANTE_TEXTO='#!/bin/sh
 marca="${XDG_STATE_HOME:-$HOME/.local/state}/lpi/carpeta-developer"
 [ -e "$marca" ] && exit 0
 mkdir -p "$HOME/Developer" &&
-  gio set "$HOME/Developer" metadata::custom-icon-name folder-development &&
+  gio set "$HOME/Developer" metadata::custom-icon "file://'"$DEV_ICONO"'" &&
   mkdir -p "${marca%/*}" && touch "$marca" || exit 1
 # Nautilus guarda en memoria la información de las carpetas: si ya arrancó,
 # se reinicia para que muestre el icono (recién iniciada la sesión, sin ventanas).

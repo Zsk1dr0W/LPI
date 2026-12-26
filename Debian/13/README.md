@@ -276,7 +276,7 @@ Probado en un HP ENVY 16-h1xxx (Intel Core i9-13900H, RTX 4060) con GNOME, con `
 | Wayland con escala por pantalla, ajustes de GNOME, iconos de bandeja, fuentes, herramientas de desarrollo, fwupd, Chrome como único navegador, asteriscos de sudo y arranque rápido | Repitiendo el script sobre ese mismo sistema |
 | Audio HDMI de NVIDIA y ahorro de energía RTD3 | `--verificar` sobre el equipo, con el monitor HP Z24n G3 (sin altavoces) |
 | npm y pnpm sin `sudo` | `npm install -g npm@latest`, y pnpm instalado con el npm 11 de NodeSource y con npm 12; `pnpm add -g` y `pnpm remove -g` probados |
-| Carpeta `~/Developer` con icono | Icono aplicado en el equipo; el paso del script y su ayudante, probados con rutas temporales (aplica el icono una vez y no recrea la carpeta si se borra) |
+| Carpeta `~/Developer` con icono | El martillo se ve en Archivos tras asignar el icono por su ruta (por nombre, Nautilus no lo muestra); el ayudante, probado con una carpeta temporal (aplica el icono una vez y no recrea la carpeta si se borra) |
 | Fondo Debian Rojo | Descarga y verificación SHA-256 desde GitHub con rutas de prueba; instalado en el sistema y comprobado en la pantalla del equipo y en el monitor en horizontal y en vertical |
 | Suspensión `s2idle` | Suspender y despertar: vuelven NVIDIA, el WiFi, el sonido y las dos pantallas |
 | KDE Plasma, XFCE y Cinnamon | Listas de paquetes comprobadas con `apt`; aún no instalados en el equipo |

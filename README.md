@@ -1,67 +1,196 @@
 # envy16-debian
 
-Prepara un Debian 13 (Trixie) mínimo en un HP ENVY 16 (Intel 13.ª gen, Iris Xe, NVIDIA RTX, audio Cirrus CS35L41), con el driver privativo de NVIDIA y **Secure Boot activo**.
+Convierte una instalación mínima de **Debian 13 (Trixie)** en un sistema de trabajo completo para el **HP ENVY 16**: driver privativo de NVIDIA con **Secure Boot activo**, escritorio a elección sin aplicaciones de relleno, herramientas de desarrollo y una comprobación final de todo el equipo.
 
-## Uso
+![Debian 13](https://img.shields.io/badge/Debian-13%20Trixie-A81D33?logo=debian&logoColor=white)
+![Secure Boot](https://img.shields.io/badge/Secure%20Boot-activo-2E7D32)
+![Bash](https://img.shields.io/badge/Bash-script-4EAA25?logo=gnubash&logoColor=white)
 
-Tras una instalación mínima de Debian, con internet:
+## Características
+
+- **NVIDIA con Secure Boot.** DKMS compila y firma el driver con una clave propia, que se inscribe en la UEFI. El script comprueba la firma de cada módulo antes de continuar.
+- **Wayland con escala por pantalla.** La pantalla del equipo y el monitor externo reciben cada uno su escala, como en Fedora.
+- **Escritorio a elección.** GNOME, KDE Plasma, XFCE o Cinnamon, sin juegos, suites ni widgets.
+- **Entorno de desarrollo listo.** Go, Rust, PHP, Composer, uv, Node.js y PostgreSQL.
+- **Seguro de repetir.** Detecta lo que ya está instalado y no lo vuelve a tocar.
+- **Verificación integrada.** `--verificar` revisa hardware, drivers, red, seguridad y herramientas.
+
+## Requisitos
+
+| | |
+|---|---|
+| Equipo | HP ENVY 16 con NVIDIA (probado en el ENVY 16-h1xxx con RTX 4060) |
+| Sistema | Debian 13 instalado con la ISO *netinst*, sin entorno de escritorio |
+| Arranque | Modo UEFI, arquitectura amd64 |
+| Red | Internet durante la instalación; el WiFi configurado en el instalador sirve |
+| Usuario | Una cuenta con `sudo`, o acceso como root con `su -` |
+
+Otros equipos se pueden usar con `--forzar`, bajo tu responsabilidad.
+
+## Instalación
+
+**1. Descarga y ejecuta el script** desde la consola, con tu usuario:
 
 ```bash
 wget -O envy16-debian.sh https://raw.githubusercontent.com/Zsk1dr0W/envy16-debian/main/envy16-debian.sh
 sudo bash envy16-debian.sh
-sudo reboot
 ```
 
-Al reiniciar aparece una pantalla azul: **Enroll MOK → Continue → Yes** y la contraseña temporal que inventaste. Usa solo letras y números, porque el teclado suele estar en inglés.
+Al empezar, pregunta qué escritorio instalar. Más adelante pide una **contraseña temporal** para inscribir la clave de Secure Boot: usa solo letras y números, porque la pantalla donde se confirma suele tener el teclado en inglés.
 
-Si Secure Boot está apagado, actívalo después en la BIOS (F10). Luego comprueba el resultado:
+**2. Reinicia** con `sudo reboot`. Aparece una pantalla azul (MOK Manager): elige **Enroll MOK → Continue → Yes**, escribe la contraseña temporal y luego **Reboot**.
+
+**3. Activa Secure Boot** en la BIOS (F10) si estaba apagado.
+
+**4. Comprueba el resultado:**
 
 ```bash
 sudo bash envy16-debian.sh --verificar
 ```
 
-## Qué hace
+**5. Inicia sesión** en las herramientas que lo requieren: `gh auth login`, `claude`, `agy` y `codex`.
 
-- Activa `contrib`, `non-free` y `non-free-firmware`.
-- Instala firmware, microcódigo, audio, gestión de energía, `git`, `gh` y `curl`.
-- Instala NVIDIA con DKMS y comprueba que la firma de los módulos coincida con la clave.
-- Activa en NVIDIA `modeset` y la conservación de la memoria de vídeo al suspender. Sin eso GDM desactiva Wayland y GNOME queda en X11, con una sola escala para la pantalla del equipo y el monitor externo; en Wayland cada pantalla tiene la suya, como en Fedora.
-- Pone en cola la clave de DKMS para inscribirla en la UEFI.
-- Pregunta qué escritorio instalar (GNOME, KDE Plasma, XFCE, Cinnamon o ninguno) y lo instala sin "recomendados": sin juegos, mapas, tiempo, suites ni widgets. GNOME es la referencia y los demás llevan el equivalente de cada aplicación suya: terminal, archivos, editor de texto, monitor del sistema, discos, calculadora, cámara, visor de imágenes y de PDF, Firefox e impresión. En KDE se desactiva el indexador Baloo.
-- En GNOME deja por defecto, para todos los usuarios: tema oscuro y botones de minimizar, maximizar y cerrar en las ventanas.
-- Instala Google Chrome desde el paquete oficial y `fonts-liberation`.
-- Instala Claude Code (`claude`), Antigravity (`agy`) y Codex (`codex`) para tu usuario, con sus instaladores oficiales, y añade `~/.local/bin` al `PATH`.
-- Instala lenguajes y herramientas de desarrollo:
-  - PHP 8.4 (con las extensiones habituales de Laravel) y PostgreSQL 17, desde Debian. PostgreSQL arranca con el equipo, escucha solo en localhost y tiene un rol con tu usuario para usar `psql` sin contraseña.
-  - Go en `/usr/local/go`, desde go.dev y verificado por SHA-256. Al repetir el script se actualiza a la última versión.
-  - Node.js LTS desde el repositorio de NodeSource; se actualiza con apt.
-  - Composer en `/usr/local/bin`, verificado por SHA-256.
-  - Rust con rustup (perfil mínimo con clippy y rustfmt) y uv, para tu usuario.
-- Desactiva SSH y activa `ufw`.
-- Pasa el WiFi del instalador a NetworkManager, con la misma red y clave.
+## Qué instala
 
-Para usar las herramientas de terminal sin reiniciar, ejecuta `source ~/.bashrc`. Después inicia sesión en cada una: `gh auth login`, `claude`, `agy` y `codex`.
+### Sistema y hardware
 
-Para actualizar el script, repite el mismo `wget -O`: sin `-O`, wget guarda la versión nueva como `envy16-debian.sh.1` y deja la anterior.
+| Área | Detalle |
+|---|---|
+| Repositorios | Activa `contrib`, `non-free` y `non-free-firmware`, y actualiza el sistema |
+| Firmware | Microcódigo Intel, WiFi, gráficos Intel, audio Cirrus CS35L41 y SOF |
+| NVIDIA | Driver con DKMS firmado para Secure Boot, `modeset` y conservación de la memoria de vídeo al suspender |
+| Audio | PipeWire y WirePlumber, con soporte Bluetooth |
+| Energía | `thermald`, `power-profiles-daemon` y `fstrim` semanal |
+| Red | Mueve el WiFi del instalador a NetworkManager, con la misma red y clave |
+| Seguridad | Firewall `ufw` activo (entrada bloqueada) y SSH desactivado |
+| Utilidades | `git`, `gh`, `curl` y `build-essential` |
+
+### Escritorio
+
+Se instala sin paquetes recomendados. GNOME es la referencia; los demás llevan el equivalente de cada aplicación suya.
+
+| | GNOME | KDE Plasma | XFCE | Cinnamon |
+|---|---|---|---|---|
+| Sesión | Wayland | Wayland | X11 | X11 |
+| Terminal | Terminal | Konsole | Terminal XFCE | Terminal |
+| Archivos | Nautilus | Dolphin | Thunar | Nemo |
+| Editor de texto | Editor de texto | Kate | Mousepad | Editor de texto |
+| Monitor del sistema | Monitor del sistema | Monitor del sistema | Gestor de tareas | Monitor del sistema |
+| Discos | Discos | Partition Manager | Discos | Discos |
+| Calculadora | Calculadora | KCalc | Calculadora | Calculadora |
+| Cámara | Cámara | Kamoso | Cámara | Cámara |
+| Imágenes / PDF | Loupe / Evince | Gwenview / Okular | Ristretto / Atril | Loupe / Evince |
+
+Todos incluyen Firefox, impresión, códecs y fuentes Noto. KDE, XFCE y Cinnamon añaden capturas de pantalla y un descompresor, que GNOME ya trae integrados. En KDE se desactiva el indexador de archivos Baloo.
+
+En GNOME quedan por defecto, para todos los usuarios, el **tema oscuro** y los botones de **minimizar, maximizar y cerrar**. Cada usuario puede cambiarlos en Ajustes.
+
+### Aplicaciones
+
+| Aplicación | Origen | Actualización |
+|---|---|---|
+| Google Chrome | Paquete oficial de Google | `apt` |
+| Claude Code (`claude`) | Instalador oficial, en tu usuario | La de la propia herramienta |
+| Antigravity (`agy`) | Instalador oficial, en tu usuario | La de la propia herramienta |
+| Codex (`codex`) | Instalador oficial, en tu usuario | La de la propia herramienta |
+
+### Desarrollo
+
+| Herramienta | Origen | Ubicación | Actualización |
+|---|---|---|---|
+| PHP 8.4 | Debian, con las extensiones habituales de Laravel | Sistema | `apt` |
+| PostgreSQL 17 | Debian | Sistema | `apt` |
+| Go | go.dev, verificado por SHA-256 | `/usr/local/go` | Repitiendo el script |
+| Node.js LTS y npm | Repositorio de NodeSource | Sistema | `apt` |
+| Composer | getcomposer.org, verificado por SHA-256 | `/usr/local/bin` | Repitiendo el script |
+| Rust | rustup, perfil mínimo con clippy y rustfmt | `~/.cargo` | `rustup update` |
+| uv | Instalador oficial de Astral | `~/.local/bin` | `uv self update` |
+
+PostgreSQL arranca con el equipo, escucha solo en `localhost` y tiene un rol con tu usuario para usar `psql` sin contraseña.
+
+Las rutas de Go, Rust y las herramientas de tu usuario se añaden a `~/.bashrc`. Para usarlas sin abrir otra terminal, ejecuta `source ~/.bashrc`.
 
 ## Opciones
 
 | Opción | Efecto |
 |---|---|
-| `--gnome` | GNOME mínimo |
-| `--kde` | KDE Plasma mínimo |
-| `--xfce` | XFCE mínimo |
-| `--cinnamon` | Cinnamon mínimo |
-| `--sin-escritorio` | Solo consola, sin Chrome |
-| `--con-ssh` | Conserva SSH y lo permite en el firewall |
-| `--extras` | Herramientas de diagnóstico gráfico y sensores |
-| `--simular` | Muestra los pasos sin cambiar nada |
+| `--gnome` | Instala GNOME sin mostrar el menú |
+| `--kde` | Instala KDE Plasma sin mostrar el menú |
+| `--xfce` | Instala XFCE sin mostrar el menú |
+| `--cinnamon` | Instala Cinnamon sin mostrar el menú |
+| `--sin-escritorio` | Solo consola, sin escritorio ni Chrome |
+| `--con-ssh` | Conserva el servidor SSH y lo permite en el firewall |
+| `--extras` | Añade `mesa-utils`, `vulkan-tools`, `vainfo`, `lm-sensors` y `nvtop` |
+| `--simular` | Muestra cada paso sin cambiar nada (no necesita root) |
 | `--verificar` | Comprueba el sistema |
-| `--forzar` | Permite otros equipos |
+| `--forzar` | Continúa aunque el equipo no sea un HP ENVY con NVIDIA |
+| `--ayuda` | Muestra la ayuda |
 
-## Notas
+Si se ejecuta por SSH, el script lo detecta y conserva SSH para no cortar la conexión.
 
-- En Acerca de, "Capacidad del disco" aparece como `(null)`: el SSD SK hynix PC801 no informa su capacidad total (TNVMCAP = 0) y udisks2 2.10, el de Debian 13, la toma de ahí. Se corrige con udisks2 2.12, que llegará con Debian 14. El disco funciona con normalidad y `--verificar` avisa cuando la versión corregida esté disponible.
-- No borres `/var/lib/dkms/mok.key` ni `mok.pub`: firman los módulos en cada kernel nuevo.
-- Los archivos modificados se respaldan en `/var/backups/envy16-debian`. La copia de `interfaces` contiene la clave del WiFi; bórrala cuando todo funcione.
-- Los paquetes y la lógica están comprobados en un ENVY 16-h1xxx, pero el script aún no se ha ejecutado completo en una instalación desde cero.
+## Verificación
+
+`--verificar` revisa el equipo por secciones y termina con un recuento de fallos y avisos:
+
+| Sección | Comprueba |
+|---|---|
+| Secure Boot y NVIDIA | Secure Boot, clave inscrita, firma del módulo, `nvidia-smi`, ausencia de nouveau, opciones para Wayland y tipo de sesión |
+| Hardware | Gráficos Intel, audio SOF, amplificadores Cirrus, Bluetooth y cámara |
+| Red y seguridad | WiFi, internet, SSH y firewall |
+| Sistema | Servicios fallidos, paquetes a medias, errores de firmware o de firma en el kernel |
+| Aplicaciones | Chrome, Claude Code, Antigravity y Codex |
+| Desarrollo | Cada herramienta, y que PostgreSQL esté activo solo en `localhost` |
+
+Con `sudo` revisa también el firewall a fondo y los mensajes del kernel.
+
+## Repetir y actualizar
+
+El script se puede ejecutar las veces que quieras. Lo que ya está instalado se detecta y se deja como está; tus ajustes personales de GNOME y tus archivos de configuración se conservan. Al repetirlo, Go y Composer se actualizan a su última versión.
+
+Para descargar la versión más reciente, repite el mismo comando con `wget -O`. Sin `-O`, wget guarda la versión nueva como `envy16-debian.sh.1` y conserva la anterior.
+
+## Archivos que modifica
+
+| Archivo | Motivo |
+|---|---|
+| `/etc/apt/sources.list` o `debian.sources` | Componentes `contrib`, `non-free` y `non-free-firmware` |
+| `/etc/apt/sources.list.d/nodesource.sources` | Repositorio de Node.js |
+| `/etc/modprobe.d/nvidia-wayland.conf` | Opciones de NVIDIA para Wayland |
+| `/usr/share/glib-2.0/schemas/90_envy16-debian.gschema.override` | Valores por defecto de GNOME |
+| `/etc/network/interfaces` | Libera el WiFi para NetworkManager |
+| `/etc/X11/default-display-manager` y `display-manager.service` | Pantalla de inicio de sesión del escritorio elegido |
+| `/etc/xdg/baloofilerc` | Desactiva Baloo (solo KDE) |
+| `/etc/NetworkManager/system-connections/` | Perfil del WiFi |
+| `~/.bashrc` | Rutas de las herramientas de tu usuario |
+
+Antes de cambiar los repositorios de Debian e `interfaces`, se guarda una copia en `/var/backups/envy16-debian`. El registro completo de cada ejecución queda en `/var/log/envy16-debian.log`.
+
+## Solución de problemas
+
+**La pantalla azul no apareció o se pasó sin elegir nada.** Vuelve a ejecutar el script y reinicia: la clave queda de nuevo en cola.
+
+**Pantalla negra después de reiniciar.** Cambia a una consola con `Ctrl+Alt+F3`, inicia sesión y quita las opciones de NVIDIA para Wayland:
+
+```bash
+sudo rm /etc/modprobe.d/nvidia-wayland.conf
+sudo update-initramfs -u -k all
+sudo reboot
+```
+
+**El módulo de NVIDIA no está firmado con la clave.** `--verificar` muestra el comando exacto para volver a firmarlo.
+
+**Un componente no se pudo descargar.** Si Chrome, Go, Node.js, Composer u otra herramienta no responden, el script avisa y sigue con el resto. Basta con repetirlo más tarde.
+
+## Problemas conocidos
+
+**"Capacidad del disco" aparece como `(null)` en Ajustes → Acerca de.** El SSD SK hynix PC801 no informa su capacidad total (`TNVMCAP = 0`) y udisks2 2.10, la versión de Debian 13, toma el tamaño de ese campo. Se corrige en udisks2 2.12, que llegará con Debian 14. El disco funciona con normalidad y `--verificar` avisa cuando la versión corregida esté disponible.
+
+## Importante
+
+- No borres `/var/lib/dkms/mok.key` ni `/var/lib/dkms/mok.pub`: firman el driver de NVIDIA en cada kernel nuevo.
+- La copia de `interfaces` en `/var/backups/envy16-debian` contiene la clave del WiFi. Bórrala cuando todo funcione; `--verificar` lo recuerda.
+- El script no contiene claves ni datos personales.
+
+## Estado
+
+Probado en un HP ENVY 16-h1xxx (Intel Core i9-13900H, RTX 4060) con GNOME. La base del script se ejecutó desde una instalación *netinst* de Debian 13; lo añadido después (Wayland, ajustes de GNOME y herramientas de desarrollo) se probó repitiendo el script sobre ese mismo sistema. Las listas de paquetes de KDE Plasma, XFCE y Cinnamon están comprobadas con `apt`, pero aún no se han instalado en el equipo.

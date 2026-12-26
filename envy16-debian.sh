@@ -536,6 +536,13 @@ paso_php_postgresql() {
   # Sin recomendados: PostgreSQL arrastraría sysstat, un recolector de
   # estadísticas que no hace falta.
   apt_instalar --no-install-recommends "${PKG_PHP[@]}" postgresql
+  # Versiones anteriores del script lo instalaban así; se quita solo si entró
+  # como recomendado (si se instaló a mano, apt lo marca como manual).
+  if dpkg-query -W -f='${Status}' sysstat 2>/dev/null | grep -q 'ok installed' &&
+    apt-mark showauto sysstat 2>/dev/null | grep -qx sysstat; then
+    ejecutar env DEBIAN_FRONTEND=noninteractive apt-get purge -y sysstat
+    ok "sysstat eliminado (lo había traído PostgreSQL como recomendado)"
+  fi
   ejecutar systemctl enable --now postgresql
   # Debian ya escucha solo en localhost; el rol permite usar psql sin clave.
   local u=$1

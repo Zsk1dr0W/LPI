@@ -1,0 +1,50 @@
+# envy16-debian
+
+Prepara un Debian 13 (Trixie) mínimo en un HP ENVY 16 (Intel 13.ª gen, Iris Xe, NVIDIA RTX, audio Cirrus CS35L41), con el driver privativo de NVIDIA y **Secure Boot activo**.
+
+## Uso
+
+Tras una instalación mínima de Debian, con internet:
+
+```bash
+wget https://raw.githubusercontent.com/Zsk1dr0W/envy16-debian/main/envy16-debian.sh
+sudo bash envy16-debian.sh
+sudo reboot
+```
+
+Al reiniciar aparece una pantalla azul: **Enroll MOK → Continue → Yes** y la contraseña temporal que inventaste. Usa solo letras y números, porque el teclado suele estar en inglés.
+
+Si Secure Boot está apagado, actívalo después en la BIOS (F10). Luego comprueba el resultado:
+
+```bash
+sudo bash envy16-debian.sh --verificar
+```
+
+## Qué hace
+
+- Activa `contrib`, `non-free` y `non-free-firmware`.
+- Instala firmware, microcódigo, audio, gestión de energía, `git`, `gh` y `curl`.
+- Instala NVIDIA con DKMS y comprueba que la firma de los módulos coincida con la clave.
+- Pone en cola la clave de DKMS para inscribirla en la UEFI.
+- Instala un GNOME sin aplicaciones de relleno, o KDE Plasma.
+- Desactiva SSH y activa `ufw`.
+- Pasa el WiFi del instalador a NetworkManager, con la misma red y clave.
+
+## Opciones
+
+| Opción | Efecto |
+|---|---|
+| `--gnome` | GNOME reducido (por defecto) |
+| `--kde` | KDE Plasma reducido |
+| `--sin-escritorio` | Solo consola |
+| `--con-ssh` | Conserva SSH y lo permite en el firewall |
+| `--extras` | Herramientas de diagnóstico gráfico y sensores |
+| `--simular` | Muestra los pasos sin cambiar nada |
+| `--verificar` | Comprueba el sistema |
+| `--forzar` | Permite otros equipos |
+
+## Notas
+
+- No borres `/var/lib/dkms/mok.key` ni `mok.pub`: firman los módulos en cada kernel nuevo.
+- Los archivos modificados se respaldan en `/var/backups/envy16-debian`. La copia de `interfaces` contiene la clave del WiFi; bórrala cuando todo funcione.
+- Los paquetes y la lógica están comprobados en un ENVY 16-h1xxx, pero el script aún no se ha ejecutado completo en una instalación desde cero.

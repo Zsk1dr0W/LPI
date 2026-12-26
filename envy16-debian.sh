@@ -1,0 +1,495 @@
+#!/usr/bin/env bash
+#
+# envy16-debian.sh - Prepara un Debian 13 (Trixie) mínimo en un HP ENVY 16
+#                    (Intel 13.ª gen + Iris Xe + NVIDIA RTX + Cirrus CS35L41)
+#                    con el driver privativo de NVIDIA y Secure Boot activo.
+#
+# Uso (desde tty1, tras una instalación mínima con internet):
+#   sudo bash envy16-debian.sh                  Instala todo, con GNOME limpio
+#   sudo bash envy16-debian.sh --verificar      Comprueba todo tras reiniciar
+#
+# Opciones:
+#   --gnome            Escritorio GNOME sin aplicaciones de relleno (por defecto)
+#   --kde              Escritorio KDE Plasma reducido
+#   --sin-escritorio   Solo consola
+#   --con-ssh          Conserva el servidor SSH y lo permite en el firewall
+#   --extras           Añade mesa-utils, vulkan-tools, vainfo, lm-sensors, nvtop
+#   --simular          Muestra lo que haría, sin cambiar nada (no necesita root)
+#   --forzar           Continúa aunque el equipo no sea un HP ENVY con NVIDIA
+#   --ayuda            Muestra esta ayuda
+#
+# Se puede ejecutar varias veces. No contiene claves ni datos personales.
+
+set -Eeuo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export LC_ALL=C.UTF-8
+
+ESCRITORIO=gnome
+CON_SSH=0
+EXTRAS=0
+SIMULAR=0
+FORZAR=0
+MODO=instalar
+
+DIR_RESPALDO=/var/backups/envy16-debian
+REGISTRO=/var/log/envy16-debian.log
+MOK_CLAVE=/var/lib/dkms/mok.key
+MOK_CERT=/var/lib/dkms/mok.pub
+INTERFACES=/etc/network/interfaces
+DIR_NM=/etc/NetworkManager/system-connections
+COMPONENTES="main contrib non-free non-free-firmware"
+
+PKG_BASE=(
+  sudo ca-certificates curl git gh pciutils usbutils rfkill
+  linux-image-amd64 linux-headers-amd64 build-essential dkms
+  mokutil openssl shim-signed grub-efi-amd64-signed
+  intel-microcode firmware-iwlwifi firmware-intel-graphics firmware-intel-misc
+  firmware-misc-nonfree firmware-cirrus firmware-sof-signed
+  network-manager wpasupplicant bluez
+  pipewire-audio wireplumber alsa-utils libspa-0.2-bluetooth
+  mesa-vulkan-drivers intel-media-va-driver-non-free
+  thermald power-profiles-daemon ufw
+)
+PKG_NVIDIA=(nvidia-driver nvidia-kernel-dkms nvidia-smi nvidia-settings
+  nvidia-persistenced firmware-nvidia-gsp)
+PKG_EXTRAS=(mesa-utils vulkan-tools vainfo lm-sensors nvtop)
+# Se instalan sin "recomendados": así no entran juegos, mapas, tiempo, etc.
+PKG_GNOME=(
+  gdm3 gnome-shell gnome-session gnome-session-xsession xserver-xorg
+  gnome-control-center gnome-keyring libpam-gnome-keyring
+  gnome-terminal nautilus gnome-text-editor gnome-system-monitor
+  gnome-disk-utility gnome-calculator gnome-snapshot loupe evince
+  gvfs-backends gvfs-fuse xdg-desktop-portal-gnome xdg-user-dirs-gtk
+  switcheroo-control cups libcanberra-pulse gstreamer1.0-plugins-good
+  gstreamer1.0-libav gstreamer1.0-pipewire
+  firefox-esr firefox-esr-l10n-es-es fonts-noto-core fonts-noto-color-emoji
+)
+PKG_KDE=(
+  sddm sddm-theme-breeze plasma-desktop plasma-workspace xserver-xorg
+  plasma-nm plasma-pa powerdevil bluedevil kscreen kde-config-gtk-style
+  kde-config-sddm polkit-kde-agent-1 xdg-desktop-portal-kde
+  dolphin konsole kate ark kcalc kde-spectacle okular gwenview
+  switcheroo-control cups gstreamer1.0-libav
+  firefox-esr firefox-esr-l10n-es-es fonts-noto-core fonts-noto-color-emoji
+)
+
+# ---------------------------------------------------------------- utilidades
+
+titulo() { printf '\n\033[1;34m== %s\033[0m\n' "$*"; }
+ok()     { printf '  \033[32m[ OK ]\033[0m %s\n' "$*"; }
+aviso()  { printf '  \033[33m[AVISO]\033[0m %s\n' "$*"; }
+fallo()  { printf '  \033[31m[FALLO]\033[0m %s\n' "$*"; }
+morir()  { fallo "$*" >&2; exit 1; }
+
+# Ejecuta un comando, o solo lo muestra con --simular.
+ejecutar() {
+  if ((SIMULAR)); then printf '  [simular] %s\n' "$*"; else "$@"; fi
+}
+
+ayuda() { sed -n '3,/^# Se puede/{s/^# \{0,1\}//;p}' "${BASH_SOURCE[0]}"; }
+
+apt_instalar() {
+  ejecutar env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"
+}
+
+respaldar() {
+  local origen=$1
+  [[ -e $origen ]] || return 0
+  ejecutar install -d -m 700 "$DIR_RESPALDO"
+  ejecutar cp -a "$origen" "$DIR_RESPALDO/$(basename "$origen").$(date +%Y%m%d-%H%M%S)"
+}
+
+hay_nvidia() {
+  local d
+  for d in /sys/bus/pci/devices/*; do
+    [[ $(<"$d/vendor") == 0x10de && $(<"$d/class") == 0x03* ]] && return 0
+  done
+  return 1
+}
+
+# ¿Se está ejecutando dentro de una sesión SSH? (sudo borra SSH_CONNECTION)
+en_sesion_ssh() {
+  local pid=$$ nombre
+  while [[ $pid =~ ^[0-9]+$ ]] && ((pid > 1)); do
+    nombre=$(ps -o comm= -p "$pid" 2>/dev/null || true)
+    [[ $nombre == sshd* ]] && return 0
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ' || true)
+  done
+  return 1
+}
+
+# --------------------------------------------------------- repositorios APT
+
+# Corrige sources.list: todos los componentes en las líneas de Debian y sin
+# cdrom. No toca comentarios ni repositorios de terceros.
+corregir_sources_list() {
+  sed -E -i \
+    -e 's/^([[:space:]]*deb(-src)?[[:space:]]+(\[[^]]*\][[:space:]]+)?cdrom:)/#\1/' \
+    -e "s#^([[:space:]]*deb(-src)?[[:space:]]+(\[[^]]*\][[:space:]]+)?https?://[^[:space:]]*debian\.org/[^[:space:]]*[[:space:]]+[^[:space:]]+)[[:space:]].*\$#\1 ${COMPONENTES}#" \
+    "$1"
+}
+
+paso_repositorios() {
+  titulo "Repositorios (contrib, non-free, non-free-firmware)"
+  local lista=/etc/apt/sources.list deb822=/etc/apt/sources.list.d/debian.sources
+  local hecho=0 copia
+  if [[ -f $lista ]] && grep -qE '^[[:space:]]*deb.*debian\.org' "$lista"; then
+    copia=$(mktemp)
+    cp "$lista" "$copia"
+    corregir_sources_list "$copia"
+    if cmp -s "$lista" "$copia"; then
+      ok "$lista ya es correcto"
+    else
+      respaldar "$lista"
+      ejecutar install -m 644 "$copia" "$lista"
+      ok "$lista corregido"
+    fi
+    rm -f "$copia"
+    hecho=1
+  fi
+  if [[ -f $deb822 ]]; then
+    respaldar "$deb822"
+    ejecutar sed -E -i "s/^Components:.*/Components: ${COMPONENTES}/" "$deb822"
+    ok "$deb822 revisado"
+    hecho=1
+  fi
+  ((hecho)) || morir "No encuentro los repositorios de Debian en /etc/apt"
+
+  ejecutar apt-get update
+  # --with-new-pkgs permite que entre un kernel nuevo
+  ejecutar env DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --with-new-pkgs \
+    -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
+}
+
+# ------------------------------------------------------ NVIDIA + Secure Boot
+
+huella_cert() {
+  openssl x509 -inform DER -in "$1" -noout -fingerprint -sha1 |
+    sed 's/.*=//' | tr 'A-F' 'a-f'
+}
+clave_inscrita()  { mokutil --list-enrolled 2>/dev/null | grep -i "$(huella_cert "$1")" >/dev/null; }
+clave_pendiente() { mokutil --list-new 2>/dev/null | grep -i "$(huella_cert "$1")" >/dev/null; }
+
+# Compara la firma del módulo con el certificado. El NOMBRE de la clave no
+# sirve: todas las que genera DKMS se llaman "DKMS module signing key".
+modulo_firmado_con() {
+  local modulo=$1 cert=$2 a b
+  a=$(modinfo -F sig_key "$modulo" 2>/dev/null | tr -d ':\n' | tr 'a-f' 'A-F' | sed 's/^0*//')
+  b=$(openssl x509 -inform DER -in "$cert" -noout -serial | sed 's/.*=//; s/^0*//')
+  [[ -n $a && $a == "$b" ]]
+}
+
+modulo_nvidia() { # ruta del módulo principal para el kernel $1
+  find "/lib/modules/$1/updates" -name 'nvidia-current.ko*' -print -quit 2>/dev/null || true
+}
+
+paso_nvidia() {
+  titulo "Driver NVIDIA (DKMS lo compila y lo firma solo)"
+  # La clave tiene que existir ANTES de compilar para firmar con ella.
+  if [[ -e $MOK_CERT ]]; then
+    ok "Se reutiliza la clave de firma existente ($MOK_CERT)"
+  else
+    ejecutar dkms generate_mok
+  fi
+  apt_instalar "${PKG_NVIDIA[@]}"
+
+  local k mod fallos=0
+  for k in /lib/modules/*; do
+    [[ -d $k/build ]] || continue   # sin cabeceras no se puede compilar
+    k=${k##*/}
+    ejecutar dkms autoinstall -k "$k" || true
+    ((SIMULAR)) && continue
+    mod=$(modulo_nvidia "$k")
+    if [[ -z $mod ]]; then
+      fallo "No se compiló NVIDIA para $k. Revisa /var/lib/dkms/nvidia-current/*/build/make.log"
+      fallos=1
+    elif ! modulo_firmado_con "$mod" "$MOK_CERT"; then
+      fallo "El módulo de $k no está firmado con $MOK_CERT"
+      fallos=1
+    else
+      ok "Módulo compilado y firmado para $k"
+    fi
+  done
+  ((fallos == 0)) || morir "NVIDIA no quedó bien instalado; no sigo."
+  ejecutar update-initramfs -u -k all
+}
+
+paso_mok() {
+  titulo "Inscribir la clave en la UEFI (Secure Boot)"
+  if ((SIMULAR)) && [[ ! -r $MOK_CERT ]]; then
+    echo "  [simular] mokutil --import $MOK_CERT"; return
+  fi
+  if clave_inscrita "$MOK_CERT"; then ok "La clave ya está inscrita"; return; fi
+  if clave_pendiente "$MOK_CERT"; then
+    aviso "La clave ya está en cola: falta aceptarla en la pantalla azul al reiniciar"
+    MOK_PENDIENTE=1; return
+  fi
+  cat <<'EOF'
+
+  Ahora te pedirá inventar una contraseña temporal (8 caracteres o más).
+  Usa SOLO letras y números: la pantalla azul suele usar teclado inglés y
+  los símbolos o la ñ no coinciden. No es la contraseña de tu usuario.
+
+EOF
+  local intento
+  for intento in 1 2 3; do
+    if ((SIMULAR)); then echo "  [simular] mokutil --import $MOK_CERT"; break; fi
+    if mokutil --import "$MOK_CERT" </dev/tty >/dev/tty 2>&1 && clave_pendiente "$MOK_CERT"; then
+      ok "Clave en cola"; break
+    fi
+    ((intento < 3)) || morir "No se pudo registrar. Repite: sudo mokutil --import $MOK_CERT"
+    aviso "No quedó registrada; inténtalo otra vez"
+  done
+  MOK_PENDIENTE=1
+}
+
+# --------------------------------------------------------------- escritorio
+
+paso_escritorio() {
+  case $ESCRITORIO in
+    no) titulo "Escritorio: ninguno"; return ;;
+    gnome) titulo "Escritorio GNOME limpio"
+           apt_instalar --no-install-recommends "${PKG_GNOME[@]}" ;;
+    kde)   titulo "Escritorio KDE Plasma reducido"
+           apt_instalar --no-install-recommends "${PKG_KDE[@]}" ;;
+  esac
+  ejecutar systemctl set-default graphical.target
+}
+
+# --------------------------------------------------------------------- WiFi
+
+# Lee el valor de una opción dentro del bloque "iface $2 inet ..." de $1.
+leer_opcion_iface() {
+  IFACE=$2 OPCION=$3 awk '
+    $1 ~ /^(iface|auto|mapping|rename|source|source-directory)$/ || $1 ~ /^allow-/ {
+      dentro = ($1 == "iface" && $2 == ENVIRON["IFACE"] && $3 == "inet"); next }
+    dentro && $1 == ENVIRON["OPCION"] {
+      sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/, ""); sub(/[[:space:]]+$/, ""); print; exit }
+  ' "$1"
+}
+
+# Escribe por la salida el archivo $1 sin nada relativo a la interfaz $2.
+quitar_iface() {
+  IFACE=$2 awk '
+    $1 == "iface" { dentro = ($2 == ENVIRON["IFACE"]); if (dentro) next; print; next }
+    $1 == "auto" || $1 ~ /^allow-/ {
+      dentro = 0; linea = $1; n = 0; estaba = 0
+      for (i = 2; i <= NF; i++) if ($i == ENVIRON["IFACE"]) estaba = 1; else { linea = linea " " $i; n++ }
+      if (!estaba) print; else if (n) print linea
+      next }
+    $1 ~ /^(mapping|rename|source|source-directory)$/ { dentro = 0 }
+    dentro && NF && $1 !~ /^#/ { next }
+    { print }
+  ' "$1"
+}
+
+# Perfil de NetworkManager. El SSID va como bytes para admitir cualquier
+# carácter; en la clave se escapan la barra invertida y los espacios iniciales.
+perfil_nm() { # interfaz ssid clave
+  local iface=$1 ssid=$2 psk=$3 bytes inicio
+  bytes=$(printf '%s' "$ssid" | od -An -v -tu1 | tr -s ' \n' ';' | sed 's/^;//; s/;*$/;/')
+  psk=${psk//\\/\\\\}
+  inicio=${psk%%[! ]*}
+  psk="${inicio// /\\s}${psk#"$inicio"}"
+  printf '[connection]\nid=wifi-%s\nuuid=%s\ntype=wifi\nautoconnect=true\n\n' \
+    "$iface" "$(</proc/sys/kernel/random/uuid)"
+  printf '[wifi]\nmode=infrastructure\nssid=%s\n\n' "$bytes"
+  if [[ -n $psk ]]; then
+    printf '[wifi-security]\nkey-mgmt=wpa-psk\npsk=%s\n\n' "$psk"
+  fi
+  printf '[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n'
+}
+
+paso_wifi() {
+  titulo "WiFi: del instalador a NetworkManager"
+  if [[ ! -r $INTERFACES ]]; then
+    ((SIMULAR)) && { aviso "Sin root no puedo leer $INTERFACES; se revisará al instalar"; return; }
+    ok "No existe $INTERFACES; nada que migrar"; return
+  fi
+  local iface ssid psk nuevo perfil
+  iface=$(awk '$1=="iface" && $2 ~ /^wl/ {print $2; exit}' "$INTERFACES")
+  if [[ -z $iface ]]; then ok "NetworkManager ya gestiona el WiFi"; return; fi
+  if ! grep -qE "^[[:space:]]*iface[[:space:]]+$iface[[:space:]]+inet[[:space:]]+dhcp" "$INTERFACES"; then
+    aviso "$iface no usa DHCP; no la toco. Migra esa configuración a mano."; return
+  fi
+  ssid=$(leer_opcion_iface "$INTERFACES" "$iface" wpa-ssid)
+  psk=$(leer_opcion_iface "$INTERFACES" "$iface" wpa-psk)
+  [[ -n $ssid ]] || ssid=$(leer_opcion_iface "$INTERFACES" "$iface" wireless-essid)
+  if [[ -z $ssid ]] || grep -qE '^[[:space:]]*wireless-key' "$INTERFACES"; then
+    aviso "No reconozco la configuración de $iface; no la toco."; return
+  fi
+  if ((SIMULAR)); then
+    echo "  [simular] mover la red de $iface a $DIR_NM"; return
+  fi
+  respaldar "$INTERFACES"
+  perfil=$DIR_NM/wifi-$iface.nmconnection
+  install -d -m 700 "$DIR_NM"
+  (umask 077; perfil_nm "$iface" "$ssid" "$psk" >"$perfil")
+  chmod 600 "$perfil"
+  nuevo=$(mktemp)
+  quitar_iface "$INTERFACES" "$iface" >"$nuevo"
+  install -m 600 "$nuevo" "$INTERFACES"
+  rm -f "$nuevo"
+  # No se corta la conexión actual: el cambio se aplica al reiniciar.
+  ok "$iface pasará a NetworkManager al reiniciar, con la misma red y clave"
+}
+
+# ---------------------------------------------------- servicios y seguridad
+
+paso_servicios() {
+  titulo "Energía, temperatura, SSH y firewall"
+  ejecutar systemctl enable thermald power-profiles-daemon NetworkManager bluetooth fstrim.timer
+
+  if ((!CON_SSH)) && en_sesion_ssh; then
+    aviso "Estás conectado por SSH: lo conservo para no dejarte fuera"
+    CON_SSH=1
+  fi
+  ejecutar ufw default deny incoming
+  ejecutar ufw default allow outgoing
+  if ((CON_SSH)); then
+    apt_instalar openssh-server
+    ejecutar ufw allow 22/tcp
+  elif systemctl cat ssh.service >/dev/null 2>&1; then
+    ejecutar systemctl disable --now ssh.service
+    systemctl cat ssh.socket >/dev/null 2>&1 && ejecutar systemctl disable --now ssh.socket
+    ok "SSH desactivado (usa --con-ssh si lo necesitas)"
+  fi
+  ejecutar ufw --force enable
+}
+
+# ------------------------------------------------------------- verificación
+
+verificar() {
+  local fallos=0 avisos=0 k mod sb="" d video=0 malos
+  mal()  { fallo "$*"; fallos=$((fallos + 1)); }
+  ojo()  { aviso "$*"; avisos=$((avisos + 1)); }
+  k=$(uname -r)
+
+  titulo "Secure Boot y NVIDIA"
+  sb=$(mokutil --sb-state 2>&1 || true)
+  if [[ $sb == *enabled* ]]; then ok "Secure Boot activado"
+  else ojo "Secure Boot desactivado: actívalo en la BIOS (F10) cuando la clave esté inscrita"; fi
+  if [[ ! -r $MOK_CERT ]]; then mal "No existe $MOK_CERT"
+  elif clave_inscrita "$MOK_CERT"; then ok "Clave de firma inscrita en la UEFI"
+  elif clave_pendiente "$MOK_CERT"; then mal "Clave en cola: reinicia y elige Enroll MOK en la pantalla azul"
+  else mal "Clave sin inscribir: sudo mokutil --import $MOK_CERT, y reinicia"; fi
+  mod=$(modulo_nvidia "$k")
+  if [[ -z $mod ]]; then mal "No hay módulo NVIDIA para el kernel $k"
+  elif [[ -r $MOK_CERT ]] && modulo_firmado_con "$mod" "$MOK_CERT"; then ok "Módulo de $k firmado con esa clave"
+  else mal "El módulo de $k está firmado con otra clave: sudo dkms install --force nvidia-current/VERSION -k $k"; fi
+  if mod=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>&1); then ok "$mod"
+  else mal "nvidia-smi no responde"; fi
+  if [[ -d /sys/module/nouveau ]]; then mal "nouveau está cargado"; else ok "nouveau no está cargado"; fi
+
+  titulo "Hardware"
+  if [[ -d /sys/module/i915 ]]; then ok "Intel Iris Xe (i915)"; else mal "i915 no está cargado"; fi
+  if grep -q sof /proc/asound/cards 2>/dev/null; then ok "Audio Intel SOF"; else mal "No aparece la tarjeta de sonido Intel"; fi
+  if [[ -d /sys/module/snd_hda_scodec_cs35l41 ]]; then ok "Amplificadores Cirrus CS35L41"
+  else mal "Amplificadores Cirrus sin cargar"; fi
+  if [[ -d /sys/class/bluetooth/hci0 ]]; then ok "Bluetooth"; else ojo "Bluetooth no detectado"; fi
+  for d in /dev/video*; do [[ -e $d ]] && video=1; done
+  if ((video)); then ok "Cámara"; else ojo "Sin cámara: revisa su bloqueo físico"; fi
+
+  titulo "Red y seguridad"
+  if nmcli -t -f TYPE,STATE device 2>/dev/null | grep '^wifi:connected' >/dev/null; then ok "WiFi gestionado por NetworkManager"
+  else ojo "WiFi sin conectar: usa nmtui o el menú del escritorio"; fi
+  if getent hosts deb.debian.org >/dev/null; then ok "Internet"; else mal "Sin internet"; fi
+  if systemctl is-active -q ssh.service || systemctl is-active -q ssh.socket; then ojo "SSH está activo"; else ok "SSH desactivado"; fi
+  if ((EUID == 0)); then
+    if ufw status 2>/dev/null | grep '^Status: active' >/dev/null; then ok "Firewall activo"; else mal "Firewall inactivo"; fi
+  elif grep -qs '^ENABLED=yes' /etc/ufw/ufw.conf; then ok "Firewall habilitado (con sudo se comprueba del todo)"
+  else mal "Firewall sin habilitar"; fi
+
+  titulo "Sistema"
+  malos=$(systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')
+  if [[ -z $malos ]]; then ok "Sin servicios fallidos"; else mal "Servicios fallidos: $malos"; fi
+  if [[ -z $(dpkg --audit 2>&1) ]]; then ok "Sin paquetes rotos"; else mal "Hay paquetes a medias: sudo dpkg --configure -a"; fi
+  if ((EUID == 0)); then
+    malos=$(journalctl -k -b --no-pager 2>/dev/null |
+      grep -iE 'cs35l41.*(fail|error)|module verification failed|Loading of .*module.* is rejected|failed to load firmware' | head -5 || true)
+    if [[ -z $malos ]]; then ok "Sin errores de firmware ni de firma en el kernel"
+    else ojo "Mensajes del kernel por revisar:"; printf '%s\n' "$malos"; fi
+    if compgen -G "$DIR_RESPALDO/interfaces.*" >/dev/null; then
+      ojo "Queda una copia con la clave del WiFi. Si todo va bien: sudo rm $DIR_RESPALDO/interfaces.*"
+    fi
+  else
+    aviso "Ejecútalo con sudo para revisar también el firewall y el kernel"
+  fi
+
+  titulo "Resultado: $fallos fallos, $avisos avisos"
+  ((fallos == 0))
+}
+
+# ----------------------------------------------------------------- principal
+
+comprobaciones() {
+  titulo "Comprobaciones previas"
+  local id="" version="" producto=""
+  # shellcheck disable=SC1091
+  id=$(. /etc/os-release && echo "$ID"); version=$(. /etc/os-release && echo "${VERSION_ID:-}")
+  [[ $id == debian && $version == 13 ]] || morir "Este script es para Debian 13; aquí hay '$id $version'"
+  [[ $(dpkg --print-architecture) == amd64 ]] || morir "Se necesita amd64"
+  [[ -d /sys/firmware/efi ]] || morir "El sistema no arrancó en modo UEFI"
+  producto=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
+  if [[ $producto != *ENVY* ]] || ! hay_nvidia; then
+    ((FORZAR)) || morir "Equipo '$producto' no previsto. Usa --forzar si estás seguro."
+    aviso "Equipo '$producto' no previsto; sigo por --forzar"
+  else
+    ok "$producto con NVIDIA"
+  fi
+  getent hosts deb.debian.org >/dev/null ||
+    morir "Sin internet. Conecta el teléfono por USB con anclaje de red y repite."
+  ok "Internet"
+}
+
+main() {
+  while (($#)); do
+    case $1 in
+      --gnome) ESCRITORIO=gnome ;;
+      --kde) ESCRITORIO=kde ;;
+      --sin-escritorio) ESCRITORIO=no ;;
+      --con-ssh) CON_SSH=1 ;;
+      --extras) EXTRAS=1 ;;
+      --simular) SIMULAR=1 ;;
+      --forzar) FORZAR=1 ;;
+      --verificar) MODO=verificar ;;
+      --ayuda | -h | --help) ayuda; exit 0 ;;
+      *) morir "Opción desconocida: $1 (usa --ayuda)" ;;
+    esac
+    shift
+  done
+
+  if [[ $MODO == verificar ]]; then verificar; exit; fi
+
+  if ((!SIMULAR)); then
+    ((EUID == 0)) || morir "Ejecútalo con sudo, o como root tras 'su -'"
+    exec > >(tee -a "$REGISTRO") 2>&1
+    trap 'fallo "Se detuvo en la línea $LINENO: $BASH_COMMAND. Registro: $REGISTRO"' ERR
+  fi
+  MOK_PENDIENTE=0
+
+  comprobaciones
+  paso_repositorios
+  titulo "Paquetes base, firmware, audio y energía"
+  apt_instalar "${PKG_BASE[@]}"
+  if ((EXTRAS)); then apt_instalar "${PKG_EXTRAS[@]}"; fi
+  paso_nvidia
+  paso_escritorio
+  paso_servicios
+  paso_mok
+  paso_wifi          # al final, para no arriesgar la red durante la descarga
+
+  titulo "Listo. Ahora:"
+  echo "  1. Reinicia:  sudo reboot"
+  if ((MOK_PENDIENTE)); then
+    echo "  2. Pantalla azul: Enroll MOK > Continue > Yes > contraseña temporal > Reboot"
+    echo "     (si se pasa sin elegir nada, repite este script y vuelve a reiniciar)"
+  else
+    echo "  2. No habrá pantalla azul: la clave ya está inscrita"
+  fi
+  echo "  3. Si Secure Boot está apagado, actívalo en la BIOS (F10)"
+  echo "  4. Comprueba: sudo bash $(basename "${BASH_SOURCE[0]}") --verificar"
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

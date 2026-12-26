@@ -395,14 +395,21 @@ GNOME_OVERRIDE=/usr/share/glib-2.0/schemas/90_lpi.gschema.override
 GNOME_OVERRIDE_ANTIGUO=/usr/share/glib-2.0/schemas/90_envy16-debian.gschema.override
 GNOME_AJUSTES="[org.gnome.desktop.interface]
 color-scheme='prefer-dark'
+monospace-font-name='JetBrains Mono 11'
 
 [org.gnome.desktop.wm.preferences]
 button-layout='appmenu:minimize,maximize,close'
+
+[org.gnome.shell]
+enabled-extensions=['ubuntu-appindicators@ubuntu.com']
 "
+# Iconos de bandeja en la barra superior (Discord, Dropbox, VPN...)
+PKG_GNOME_EXTRA=(gnome-shell-extension-appindicator)
 
 paso_ajustes_gnome() {
   [[ $ESCRITORIO == gnome ]] || return 0
   titulo "Ajustes de GNOME"
+  apt_instalar --no-install-recommends "${PKG_GNOME_EXTRA[@]}"
   if ((SIMULAR)); then
     echo "  [simular] escribir $GNOME_OVERRIDE:"
     printf '%s' "$GNOME_AJUSTES" | sed 's/^/      /'
@@ -413,7 +420,45 @@ paso_ajustes_gnome() {
   printf '%s' "$GNOME_AJUSTES" >"$GNOME_OVERRIDE"
   chmod 644 "$GNOME_OVERRIDE"
   glib-compile-schemas /usr/share/glib-2.0/schemas
-  ok "Tema oscuro y botones de minimizar, maximizar y cerrar"
+  ok "Tema oscuro, botones de ventana, JetBrains Mono e iconos de bandeja"
+}
+
+# ------------------------------------------------- fuentes y arranque
+
+# Fuentes de programación con ligaduras, para terminal y editor.
+PKG_FUENTES_CODIGO=(fonts-jetbrains-mono fonts-firacode)
+
+paso_fuentes() {
+  [[ $ESCRITORIO != no ]] || return 0
+  titulo "Fuentes de programación (JetBrains Mono y Fira Code)"
+  apt_instalar --no-install-recommends "${PKG_FUENTES_CODIGO[@]}"
+}
+
+# GRUB: menú oculto 1 s (Esc lo muestra) y suspensión "deep" (S3), que
+# gasta menos batería en reposo que s2idle. Archivo propio en grub.d: no se
+# toca /etc/default/grub.
+GRUB_LPI=/etc/default/grub.d/lpi.cfg
+GRUB_LPI_TEXTO='# LPI: arranque rápido y suspensión de bajo consumo
+GRUB_TIMEOUT=1
+GRUB_TIMEOUT_STYLE=hidden
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT mem_sleep_default=deep"
+'
+
+paso_arranque() {
+  titulo "Arranque rápido y suspensión de bajo consumo"
+  if ! grep -qw deep /sys/power/mem_sleep 2>/dev/null; then
+    aviso "Este equipo no admite suspensión deep; solo se acorta el menú de GRUB"
+    GRUB_LPI_TEXTO=${GRUB_LPI_TEXTO/ mem_sleep_default=deep/}
+  fi
+  if [[ -f $GRUB_LPI ]] && [[ $(<"$GRUB_LPI") == "${GRUB_LPI_TEXTO%$'\n'}" ]]; then
+    ok "GRUB ya está ajustado"; return
+  fi
+  if ((SIMULAR)); then echo "  [simular] escribir $GRUB_LPI y update-grub"; return; fi
+  install -d -m 755 "${GRUB_LPI%/*}"
+  printf '%s' "$GRUB_LPI_TEXTO" >"$GRUB_LPI"
+  chmod 644 "$GRUB_LPI"
+  update-grub
+  ok "Menú de GRUB en 1 s (Esc para verlo) y suspensión deep al reiniciar"
 }
 
 # ------------------------------------------------------------ Google Chrome
@@ -825,6 +870,10 @@ verificar() {
   esac
 
   titulo "Hardware"
+  if grep -qs mem_sleep_default=deep "$GRUB_LPI"; then
+    if grep -q '\[deep\]' /sys/power/mem_sleep; then ok "Suspensión deep (bajo consumo)"
+    else ojo "Suspensión en s2idle: reinicia para usar deep"; fi
+  fi
   if [[ -d /sys/module/i915 ]]; then ok "Intel Iris Xe (i915)"; else mal "i915 no está cargado"; fi
   if grep -q sof /proc/asound/cards 2>/dev/null; then ok "Audio Intel SOF"; else mal "No aparece la tarjeta de sonido Intel"; fi
   if [[ ! -d /sys/module/snd_hda_scodec_cs35l41 ]]; then mal "Amplificadores Cirrus sin cargar"
@@ -970,10 +1019,12 @@ main() {
   paso_nvidia
   paso_escritorio
   paso_ajustes_gnome
+  paso_fuentes
   paso_chrome
   paso_cli_ia
   paso_dev
   paso_servicios
+  paso_arranque
   paso_mok
   paso_wifi          # al final, para no arriesgar la red durante la descarga
 

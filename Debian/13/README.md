@@ -64,7 +64,8 @@ sudo bash lpi-debian13.sh --verificar
 | Firmware | Microcódigo Intel, WiFi, gráficos Intel, audio Cirrus CS35L41 y SOF |
 | NVIDIA | Driver con DKMS firmado para Secure Boot, `modeset` y conservación de la memoria de vídeo al suspender |
 | Audio | PipeWire y WirePlumber, con soporte Bluetooth |
-| Energía | `thermald`, `power-profiles-daemon` y `fstrim` semanal |
+| Energía | `thermald`, `power-profiles-daemon`, `fstrim` semanal y suspensión *deep* (S3), que gasta menos batería en reposo |
+| Arranque | Menú de GRUB oculto durante 1 segundo (`Esc` lo muestra), en `/etc/default/grub.d/lpi.cfg` |
 | Red | Mueve el WiFi del instalador a NetworkManager, con la misma red y clave |
 | Seguridad | Firewall `ufw` activo (entrada bloqueada) y SSH desactivado |
 | Utilidades | `git`, `gh`, `curl` y `build-essential` |
@@ -87,7 +88,9 @@ Se instala sin paquetes recomendados. GNOME es la referencia; los demás llevan 
 
 Todos incluyen Firefox, impresión, códecs y fuentes Noto. KDE, XFCE y Cinnamon añaden capturas de pantalla y un descompresor, que GNOME ya trae integrados. En KDE se desactiva el indexador de archivos Baloo.
 
-En GNOME quedan por defecto, para todos los usuarios, el **tema oscuro** y los botones de **minimizar, maximizar y cerrar**. Cada usuario puede cambiarlos en Ajustes.
+Todos los escritorios incluyen las fuentes de programación **JetBrains Mono** y **Fira Code**, con ligaduras.
+
+En GNOME quedan por defecto, para todos los usuarios: el **tema oscuro**, los botones de **minimizar, maximizar y cerrar**, **JetBrains Mono** como fuente monoespaciada y los **iconos de bandeja** en la barra superior (extensión AppIndicator), que necesitan aplicaciones como Discord, Dropbox o los clientes VPN. Cada usuario puede cambiarlos en Ajustes o en Extensiones.
 
 ### Aplicaciones
 
@@ -139,7 +142,7 @@ Si se ejecuta por SSH, el script lo detecta y conserva SSH para no cortar la con
 | Sección | Comprueba |
 |---|---|
 | Secure Boot y NVIDIA | Secure Boot, clave inscrita, firma del módulo, `nvidia-smi`, ausencia de nouveau, opciones para Wayland y tipo de sesión |
-| Hardware | Gráficos Intel, audio SOF, amplificadores Cirrus, Bluetooth y cámara |
+| Hardware | Suspensión *deep*, gráficos Intel, audio SOF y firmware de los amplificadores Cirrus, Bluetooth y cámara |
 | Red y seguridad | WiFi, internet, SSH y firewall |
 | Sistema | Servicios fallidos, paquetes a medias, errores de firmware o de firma en el kernel |
 | Aplicaciones | Chrome, Claude Code, Antigravity y Codex |
@@ -161,6 +164,7 @@ Para descargar la versión más reciente, repite el mismo comando con `wget -O`.
 | `/etc/apt/sources.list.d/nodesource.sources` | Repositorio de Node.js |
 | `/etc/modprobe.d/nvidia-wayland.conf` | Opciones de NVIDIA para Wayland |
 | `/usr/share/glib-2.0/schemas/90_lpi.gschema.override` | Valores por defecto de GNOME |
+| `/etc/default/grub.d/lpi.cfg` | Tiempo del menú de GRUB y suspensión *deep* |
 | `/etc/network/interfaces` | Libera el WiFi para NetworkManager |
 | `/etc/X11/default-display-manager` y `display-manager.service` | Pantalla de inicio de sesión del escritorio elegido |
 | `/etc/xdg/baloofilerc` | Desactiva Baloo (solo KDE) |
@@ -178,6 +182,14 @@ Antes de cambiar los repositorios de Debian e `interfaces`, se guarda una copia 
 ```bash
 sudo rm /etc/modprobe.d/nvidia-wayland.conf
 sudo update-initramfs -u -k all
+sudo reboot
+```
+
+**El equipo no despierta bien de la suspensión.** Vuelve a la suspensión de serie quitando la línea `mem_sleep_default=deep`:
+
+```bash
+sudo sed -i 's/ mem_sleep_default=deep//' /etc/default/grub.d/lpi.cfg
+sudo update-grub
 sudo reboot
 ```
 

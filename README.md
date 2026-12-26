@@ -31,6 +31,12 @@ sudo bash envy16-debian.sh --verificar
 - En GNOME deja por defecto, para todos los usuarios: tema oscuro y botones de minimizar, maximizar y cerrar en las ventanas.
 - Instala Google Chrome desde el paquete oficial y `fonts-liberation`.
 - Instala Claude Code (`claude`), Antigravity (`agy`) y Codex (`codex`) para tu usuario, con sus instaladores oficiales, y añade `~/.local/bin` al `PATH`.
+- Instala lenguajes y herramientas de desarrollo:
+  - PHP 8.4 (con las extensiones habituales de Laravel) y PostgreSQL 17, desde Debian. PostgreSQL arranca con el equipo, escucha solo en localhost y tiene un rol con tu usuario para usar `psql` sin contraseña.
+  - Go en `/usr/local/go`, desde go.dev y verificado por SHA-256. Al repetir el script se actualiza a la última versión.
+  - Node.js LTS desde el repositorio de NodeSource; se actualiza con apt.
+  - Composer en `/usr/local/bin`, verificado por SHA-256.
+  - Rust con rustup (perfil mínimo con clippy y rustfmt) y uv, para tu usuario.
 - Desactiva SSH y activa `ufw`.
 - Pasa el WiFi del instalador a NetworkManager, con la misma red y clave.
 

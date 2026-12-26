@@ -21,6 +21,7 @@
 #   --forzar           Continúa aunque el equipo no sea un HP ENVY con NVIDIA
 #   --ayuda            Muestra esta ayuda
 #
+# Instala también Go, Rust, PHP, Composer, uv, Node.js y PostgreSQL.
 # Se puede ejecutar varias veces. No contiene claves ni datos personales.
 
 set -Eeuo pipefail
@@ -403,7 +404,7 @@ paso_ajustes_gnome() {
 # El .deb oficial configura también el repositorio de Google, así que después
 # Chrome se actualiza con apt como el resto del sistema.
 descargar_chrome() { # archivo de destino
-  curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$1" "$CHROME_URL" &&
+  descargar "$CHROME_URL" "$1" &&
     [[ $(dpkg-deb -f "$1" Package 2>/dev/null) == google-chrome-stable ]]
 }
 
@@ -444,8 +445,8 @@ como_usuario() {
   casa=$(getent passwd "$u" | cut -d: -f6)
   shell=$(getent passwd "$u" | cut -d: -f7)
   (cd / && runuser -u "$u" -- env -i HOME="$casa" USER="$u" LOGNAME="$u" SHELL="$shell" \
-    TERM="${TERM:-linux}" LANG=C.UTF-8 PATH="$casa/.local/bin:/usr/local/bin:/usr/bin:/bin" \
-    CODEX_NON_INTERACTIVE=1 "$@" </dev/null)
+    TERM="${TERM:-linux}" LANG=C.UTF-8 PATH="$casa/.local/bin:$casa/.cargo/bin:/usr/local/bin:/usr/bin:/bin" \
+    CODEX_NON_INTERACTIVE=1 UV_NO_MODIFY_PATH=1 "$@" </dev/null)
 }
 
 # Deja ~/.local/bin en el PATH de las terminales nuevas, sin repetir la línea.
@@ -454,37 +455,171 @@ PATH_BASHRC='mkdir -p "$HOME/.local/bin"
 grep -qsE "^[^#]*PATH=.*\.local/bin" "$HOME/.bashrc" ||
   printf "\n%s\n" "export PATH=\"\$HOME/.local/bin:\$PATH\"" >>"$HOME/.bashrc"'
 
+# Instala para el usuario $1, con el instalador oficial $3, el programa que
+# queda en $HOME/$2. $4 son los argumentos del instalador. Si ya existe, nada.
+instalar_para_usuario() {
+  local u=$1 ruta=$2 url=$3 args=${4:-} dir nombre=${2##*/}
+  if ((SIMULAR)); then echo "  [simular] como $u: $url $args"; return; fi
+  # shellcheck disable=SC2016
+  if como_usuario "$u" sh -c 'test -x "$HOME/$1"' _ "$ruta"; then
+    ok "$nombre ya está instalado"; return
+  fi
+  dir=$(mktemp -d)
+  chmod 755 "$dir"
+  # Se descarga entero antes de ejecutarlo: un corte no deja medio script.
+  # shellcheck disable=SC2086
+  if descargar "$url" "$dir/instalador.sh" &&
+    [[ $(head -c 2 "$dir/instalador.sh") == '#!' ]] && chmod 644 "$dir/instalador.sh" &&
+    como_usuario "$u" timeout 900 bash "$dir/instalador.sh" $args &&
+    como_usuario "$u" sh -c 'test -x "$HOME/$1"' _ "$ruta"; then
+    ok "$nombre instalado para $u"
+  else
+    aviso "No se pudo instalar $nombre; repite el script más tarde"
+  fi
+  rm -rf "$dir"
+}
+
 paso_cli_ia() {
   titulo "Claude Code, Antigravity y Codex"
-  local u dir entrada bin url
+  local u entrada
   u=$(usuario_real)
   if [[ -z $u ]]; then
     aviso "No sé para qué usuario instalarlas; ejecuta el script con sudo desde tu usuario"; return
   fi
-  if ((SIMULAR)); then
-    for entrada in "${CLI_IA[@]}"; do echo "  [simular] como $u: ${entrada#*|}"; done
-    return
+  if ((!SIMULAR)) && ! como_usuario "$u" bash -c "$PATH_BASHRC"; then
+    aviso "No se pudo ajustar el PATH de $u"
   fi
-  if ! como_usuario "$u" bash -c "$PATH_BASHRC"; then aviso "No se pudo ajustar el PATH de $u"; fi
-  dir=$(mktemp -d)
-  chmod 755 "$dir"
   for entrada in "${CLI_IA[@]}"; do
-    bin=${entrada%%|*} url=${entrada#*|}
-    # shellcheck disable=SC2016
-    if como_usuario "$u" sh -c 'test -x "$HOME/.local/bin/$1"' _ "$bin"; then
-      ok "$bin ya está instalado"; continue
-    fi
-    # Se descarga entero antes de ejecutarlo: un corte no deja medio script.
-    if curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$dir/$bin.sh" "$url" &&
-      [[ $(head -c 2 "$dir/$bin.sh") == '#!' ]] && chmod 644 "$dir/$bin.sh" &&
-      como_usuario "$u" timeout 900 bash "$dir/$bin.sh" &&
-      como_usuario "$u" sh -c 'test -x "$HOME/.local/bin/$1"' _ "$bin"; then
-      ok "$bin instalado para $u"
-    else
-      aviso "No se pudo instalar $bin; repite el script más tarde"
-    fi
+    instalar_para_usuario "$u" ".local/bin/${entrada%%|*}" "${entrada#*|}"
   done
+}
+
+# ------------------------------------------------ lenguajes de desarrollo
+
+# PHP y PostgreSQL desde Debian; Go, Node y Composer desde sus fuentes
+# oficiales, con su firma o suma SHA-256; Rust (rustup) y uv para el usuario.
+PKG_PHP=(php-cli php-mbstring php-xml php-curl php-zip php-intl php-pgsql
+  php-sqlite3 php-bcmath php-gd unzip)
+GO_DIR=/usr/local/go
+NODE_CLAVE=/usr/share/keyrings/nodesource.asc
+NODE_LISTA=/etc/apt/sources.list.d/nodesource.sources
+COMPOSER=/usr/local/bin/composer
+COMPOSER_URL=https://getcomposer.org/download/latest-stable/composer.phar
+# ruta en $HOME|instalador oficial|argumentos
+DEV_USUARIO=(
+  ".cargo/bin/cargo|https://sh.rustup.rs|-y --no-modify-path --profile minimal --component clippy,rustfmt"
+  ".local/bin/uv|https://astral.sh/uv/install.sh|"
+)
+# shellcheck disable=SC2016
+DEV_BASHRC='grep -qs "envy16-debian: Go y Rust" "$HOME/.bashrc" ||
+  printf "\n%s\n%s\n" "# envy16-debian: Go y Rust" "export PATH=\"\$PATH:/usr/local/go/bin:\$HOME/go/bin:\$HOME/.cargo/bin\"" >>"$HOME/.bashrc"'
+
+descargar() { # url destino
+  curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$2" "$1"
+}
+
+paso_php_postgresql() {
+  titulo "PHP $(LC_ALL=C apt-cache policy php-cli | awk -F'[:+]' '/Candidate/{print $3; exit}') y PostgreSQL (Debian)"
+  apt_instalar "${PKG_PHP[@]}" postgresql
+  ejecutar systemctl enable --now postgresql
+  # Debian ya escucha solo en localhost; el rol permite usar psql sin clave.
+  local u=$1
+  [[ -n $u ]] || return 0
+  if ((SIMULAR)); then echo "  [simular] crear el rol y la base de datos $u en PostgreSQL"; return; fi
+  if [[ $(runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$u'") == 1 ]]; then
+    ok "PostgreSQL: el rol $u ya existe"
+  else
+    runuser -u postgres -- createuser --superuser "$u" &&
+      runuser -u postgres -- createdb --owner="$u" "$u" &&
+      ok "PostgreSQL: rol y base de datos $u (psql sin contraseña)" ||
+      aviso "No se pudo crear el rol $u en PostgreSQL"
+  fi
+}
+
+paso_go() {
+  titulo "Go (oficial)"
+  local version dir suma
+  if ! version=$(curl -fsSL --retry 3 'https://go.dev/VERSION?m=text' | head -1) || [[ $version != go* ]]; then
+    aviso "No se pudo consultar la versión de Go; repite el script más tarde"; return
+  fi
+  if [[ $(head -1 "$GO_DIR/VERSION" 2>/dev/null) == "$version" ]]; then ok "$version ya está instalado"; return; fi
+  if ((SIMULAR)); then echo "  [simular] instalar $version en $GO_DIR"; return; fi
+  dir=$(mktemp -d)
+  if descargar "https://dl.google.com/go/$version.linux-amd64.tar.gz" "$dir/go.tgz" &&
+    suma=$(curl -fsSL --retry 3 "https://dl.google.com/go/$version.linux-amd64.tar.gz.sha256") &&
+    echo "$suma  $dir/go.tgz" | sha256sum -c --quiet; then
+    rm -rf "$GO_DIR"
+    tar -C "${GO_DIR%/*}" -xzf "$dir/go.tgz"
+    ok "$version instalado en $GO_DIR"
+  else
+    aviso "No se pudo descargar o verificar Go; repite el script más tarde"
+  fi
   rm -rf "$dir"
+}
+
+paso_node() {
+  titulo "Node.js LTS (NodeSource)"
+  local mayor
+  # Primera versión LTS de la lista oficial (columna 10: nombre de la LTS)
+  mayor=$(curl -fsSL --retry 3 https://nodejs.org/dist/index.tab |
+    awk -F'\t' 'NR > 1 && $10 != "-" {sub(/^v/, "", $1); split($1, a, "."); print a[1]; exit}') || true
+  if [[ ! $mayor =~ ^[0-9]+$ ]]; then aviso "No se pudo consultar la versión LTS de Node; repite el script más tarde"; return; fi
+  if ((SIMULAR)); then echo "  [simular] repositorio node_$mayor.x de NodeSource e instalar nodejs"; return; fi
+  if ! descargar https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key "$NODE_CLAVE.nuevo" ||
+    ! grep -q 'BEGIN PGP PUBLIC KEY' "$NODE_CLAVE.nuevo"; then
+    rm -f "$NODE_CLAVE.nuevo"
+    aviso "No se pudo descargar la clave de NodeSource; repite el script más tarde"; return
+  fi
+  install -m 644 "$NODE_CLAVE.nuevo" "$NODE_CLAVE"
+  rm -f "$NODE_CLAVE.nuevo"
+  printf 'Types: deb\nURIs: https://deb.nodesource.com/node_%s.x\nSuites: nodistro\nComponents: main\nSigned-By: %s\n' \
+    "$mayor" "$NODE_CLAVE" >"$NODE_LISTA"
+  chmod 644 "$NODE_LISTA"
+  if apt-get update && apt_instalar nodejs; then
+    ok "Node.js $(node --version 2>/dev/null) y npm $(npm --version 2>/dev/null)"
+  else
+    aviso "No se pudo instalar Node.js desde NodeSource; repite el script más tarde"
+  fi
+}
+
+paso_composer() {
+  titulo "Composer (oficial)"
+  local dir suma
+  if ((SIMULAR)); then echo "  [simular] descargar y verificar $COMPOSER_URL en $COMPOSER"; return; fi
+  dir=$(mktemp -d)
+  if descargar "$COMPOSER_URL" "$dir/composer.phar" &&
+    suma=$(curl -fsSL --retry 3 "$COMPOSER_URL.sha256") &&
+    echo "${suma%% *}  $dir/composer.phar" | sha256sum -c --quiet; then
+    if [[ -e $COMPOSER ]] && cmp -s "$dir/composer.phar" "$COMPOSER"; then
+      ok "Composer ya está en la última versión"
+    else
+      install -m 755 "$dir/composer.phar" "$COMPOSER"
+      ok "Composer $(COMPOSER_ALLOW_SUPERUSER=1 php "$COMPOSER" --version 2>/dev/null | awk '{print $3}') en $COMPOSER"
+    fi
+  else
+    aviso "No se pudo descargar o verificar Composer; repite el script más tarde"
+  fi
+  rm -rf "$dir"
+}
+
+paso_dev() {
+  local u entrada resto
+  u=$(usuario_real)
+  paso_php_postgresql "$u"
+  paso_go
+  paso_node
+  paso_composer
+  titulo "Rust (rustup) y uv"
+  if [[ -z $u ]]; then
+    aviso "No sé para qué usuario instalarlos; ejecuta el script con sudo desde tu usuario"; return
+  fi
+  if ((!SIMULAR)) && ! como_usuario "$u" bash -c "$PATH_BASHRC"$'\n'"$DEV_BASHRC"; then
+    aviso "No se pudo ajustar el PATH de $u"
+  fi
+  for entrada in "${DEV_USUARIO[@]}"; do
+    resto=${entrada#*|}
+    instalar_para_usuario "$u" "${entrada%%|*}" "${resto%%|*}" "${resto#*|}"
+  done
 }
 
 # --------------------------------------------------------------------- WiFi
@@ -706,6 +841,24 @@ verificar() {
     if [[ -x $casa/.local/bin/$d ]]; then ok "$d"; else ojo "$d no está instalado para ${u:-root}"; fi
   done
 
+  titulo "Desarrollo"
+  for d in "$GO_DIR/bin/go" /usr/bin/php "$COMPOSER" /usr/bin/node /usr/bin/npm /usr/bin/psql; do
+    if [[ -x $d ]]; then ok "${d##*/}"; else ojo "${d##*/} no está instalado"; fi
+  done
+  for d in "${DEV_USUARIO[@]}"; do
+    d=${d%%|*}
+    if [[ -x $casa/$d ]]; then ok "${d##*/} (${u:-root})"; else ojo "${d##*/} no está instalado para ${u:-root}"; fi
+  done
+  if systemctl is-active -q postgresql; then
+    if ss -Hltn 'sport = :5432' 2>/dev/null | awk '{print $4}' | grep -qvE '^(127\.0\.0\.1|\[::1\]):5432$'; then
+      mal "PostgreSQL escucha fuera de localhost"
+    else
+      ok "PostgreSQL activo, solo en localhost"
+    fi
+  else
+    ojo "PostgreSQL no está activo: sudo systemctl start postgresql"
+  fi
+
   titulo "Resultado: $fallos fallos, $avisos avisos"
   ((fallos == 0))
 }
@@ -771,6 +924,7 @@ main() {
   paso_ajustes_gnome
   paso_chrome
   paso_cli_ia
+  paso_dev
   paso_servicios
   paso_mok
   paso_wifi          # al final, para no arriesgar la red durante la descarga
@@ -787,6 +941,7 @@ main() {
   echo "  4. Comprueba: sudo bash $(basename "${BASH_SOURCE[0]}") --verificar"
   echo "  5. Inicia sesión en cada herramienta: gh auth login, claude, agy, codex"
   echo "     Para usarlas antes de reiniciar:  source ~/.bashrc"
+  echo "  6. Lenguajes listos: go, cargo/rustc, php, composer, uv, node/npm y psql"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

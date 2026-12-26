@@ -233,7 +233,7 @@ sudo reboot
 
 **No sale sonido por el monitor externo.** El audio HDMI de NVIDIA solo funciona si el monitor tiene altavoces o salida de audio y lo anuncia en su EDID. `--verificar` muestra qué monitor recibe audio; los de oficina sin altavoces, como el HP Z24n G3, no lo anuncian.
 
-**Un componente no se pudo descargar.** Si Chrome, Go, Node.js, Composer u otra herramienta no responden, el script avisa y sigue con el resto. Basta con repetirlo más tarde.
+**Un componente no se pudo descargar.** Si Chrome, Go, Node.js, pnpm, Composer u otra herramienta no responden, el script avisa y sigue con el resto. Basta con repetirlo más tarde.
 
 ## Actualizar firmware
 

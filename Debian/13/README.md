@@ -193,7 +193,7 @@ sudo reboot
 
 **"Capacidad del disco" aparece como `(null)` en Ajustes → Acerca de.** El SSD SK hynix PC801 no informa su capacidad total (`TNVMCAP = 0`) y udisks2 2.10, la versión de Debian 13, toma el tamaño de ese campo. Se corrige en udisks2 2.12, que llegará con Debian 14. El disco funciona con normalidad y `--verificar` avisa cuando la versión corregida esté disponible.
 
-**Suspensión *deep* (S3): no usar.** El equipo la anuncia, pero al despertar queda en pantalla negra y solo responde a un apagado forzado. Por eso el script mantiene la suspensión de serie (`s2idle`).
+**Suspensión *deep* (S3): no usar.** El equipo la anuncia, pero al despertar queda en pantalla negra y solo responde a un apagado forzado. Por eso el script mantiene la suspensión de serie (`s2idle`), probada en este equipo: al despertar vuelven NVIDIA, el WiFi, el sonido y las dos pantallas con su escala.
 
 **Sin hibernación con Secure Boot.** Con Secure Boot activo, el kernel de Debian entra en modo *lockdown*, que bloquea la hibernación. El script no la configura.
 

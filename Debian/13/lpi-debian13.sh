@@ -751,6 +751,21 @@ paso_servicios() {
 
 # ------------------------------------------------------------- verificación
 
+# ¿Todos los amplificadores Cirrus tienen su firmware DSP cargado? El kernel
+# busca primero archivos más específicos que HP no publica ("failed to load
+# ... (-2)") y luego carga el genérico: esos mensajes no son un fallo.
+cirrus_firmware_cargado() {
+  local c id n=0 malos=0
+  for c in /proc/asound/card[0-9]*; do
+    [[ -d $c ]] || continue
+    while IFS= read -r id; do
+      n=$((n + 1))
+      amixer -c "${c##*card}" cget "$id" 2>/dev/null | grep -q ': values=on' || malos=1
+    done < <(amixer -c "${c##*card}" controls 2>/dev/null | grep 'DSP1 Firmware Load' | cut -d, -f1)
+  done
+  ((n > 0 && malos == 0))
+}
+
 # udisks2 anterior a 2.12 toma el tamaño de un NVMe del campo TNVMCAP, que
 # muchos SSD (este SK hynix incluido) dejan en 0: entonces GNOME muestra
 # "Capacidad del disco: (null)" en Acerca de. Se corrigió en udisks2 2.12.0.
@@ -812,8 +827,9 @@ verificar() {
   titulo "Hardware"
   if [[ -d /sys/module/i915 ]]; then ok "Intel Iris Xe (i915)"; else mal "i915 no está cargado"; fi
   if grep -q sof /proc/asound/cards 2>/dev/null; then ok "Audio Intel SOF"; else mal "No aparece la tarjeta de sonido Intel"; fi
-  if [[ -d /sys/module/snd_hda_scodec_cs35l41 ]]; then ok "Amplificadores Cirrus CS35L41"
-  else mal "Amplificadores Cirrus sin cargar"; fi
+  if [[ ! -d /sys/module/snd_hda_scodec_cs35l41 ]]; then mal "Amplificadores Cirrus sin cargar"
+  elif cirrus_firmware_cargado; then ok "Amplificadores Cirrus CS35L41 con su firmware (protección de altavoces)"
+  else ojo "Amplificadores Cirrus sin firmware DSP: el sonido de los altavoces será bajo"; fi
   if [[ -d /sys/class/bluetooth/hci0 ]]; then ok "Bluetooth"; else ojo "Bluetooth no detectado"; fi
   for d in /dev/video*; do [[ -e $d ]] && video=1; done
   if ((video)); then ok "Cámara"; else ojo "Sin cámara: revisa su bloqueo físico"; fi
@@ -846,7 +862,11 @@ verificar() {
   fi
   if ((EUID == 0)); then
     malos=$(journalctl -k -b --no-pager 2>/dev/null |
-      grep -iE 'cs35l41.*(fail|error)|module verification failed|Loading of .*module.* is rejected|failed to load firmware' | head -5 || true)
+      grep -iE 'cs35l41.*(fail|error)|module verification failed|Loading of .*module.* is rejected|failed to load firmware' || true)
+    if cirrus_firmware_cargado; then
+      malos=$(grep -vE 'cs35l41.*firmware: failed to load cirrus/.*\(-2\)' <<<"$malos" || true)
+    fi
+    malos=$(head -5 <<<"$malos")
     if [[ -z $malos ]]; then ok "Sin errores de firmware ni de firma en el kernel"
     else ojo "Mensajes del kernel por revisar:"; printf '%s\n' "$malos"; fi
     for d in "$DIR_RESPALDO" "$DIR_RESPALDO_ANTIGUO"; do

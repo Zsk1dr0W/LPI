@@ -136,7 +136,7 @@ Como los fondos de Debian, no es una sola imagen sino una versión para cada pro
 | 5400×4320 | 5:4 | Monitores cuadrados de oficina |
 | 7680×3291 | 21:9 | Monitores ultrapanorámicos |
 
-Las imágenes están en [`Fondos/debian-rojo`](../../Fondos/debian-rojo) y se descargan verificadas por SHA-256. Ocupan 6,8 MB en `/usr/share/backgrounds/lpi/debian-rojo`.
+Las imágenes están en [`Fondo`](Fondo) y se descargan verificadas por SHA-256. Ocupan 6,8 MB en `/usr/share/backgrounds/lpi/debian-rojo`.
 
 ```bash
 sudo bash lpi-debian13.sh --gnome --fondo

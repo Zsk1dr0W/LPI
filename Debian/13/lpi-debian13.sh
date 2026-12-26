@@ -454,7 +454,7 @@ paso_ajustes_gnome() {
 # Fondo Debian Rojo: una versión por proporción de pantalla, a la máxima
 # resolución de la imagen original. GNOME elige la que mejor encaja.
 FONDO_NOMBRE="Debian Rojo"
-FONDO_URL=https://raw.githubusercontent.com/Zsk1dr0W/LPI/main/Fondos/debian-rojo
+FONDO_URL=https://raw.githubusercontent.com/Zsk1dr0W/LPI/main/Debian/13/Fondo
 FONDO_DIR=/usr/share/backgrounds/lpi/debian-rojo
 FONDO_LISTA=/usr/share/gnome-background-properties/lpi-debian-rojo.xml
 FONDO_OVERRIDE=/usr/share/glib-2.0/schemas/91_lpi-fondo.gschema.override

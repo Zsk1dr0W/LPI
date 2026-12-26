@@ -54,12 +54,11 @@ Los scripts comprueban el modelo antes de empezar. En otros equipos se pueden us
 ```
 LPI/
 ├── README.md
-├── Fondos/                  fondos de pantalla, comunes a todas las distribuciones
-│   └── <nombre>/
 └── <Distribución>/
     └── <Versión>/
         ├── lpi-<distribución><versión>.sh
-        └── README.md
+        ├── README.md
+        └── Fondo/           fondo de pantalla opcional (--fondo)
 ```
 
 Una distribución o versión nueva se añade con su propia carpeta, su script `lpi-<distribución><versión>.sh` y su README, y una fila en la tabla de distribuciones.

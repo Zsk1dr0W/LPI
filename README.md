@@ -1,6 +1,8 @@
-# envy16-debian
+# Script Post-Instalación Debian
 
-Convierte una instalación mínima de **Debian 13 (Trixie)** en un sistema de trabajo completo para el **HP ENVY 16**: driver privativo de NVIDIA con **Secure Boot activo**, escritorio a elección sin aplicaciones de relleno, herramientas de desarrollo y una comprobación final de todo el equipo.
+### Debian 13 a punto en el HP ENVY 16, en un solo comando
+
+`envy16-debian.sh` convierte una instalación mínima de **Debian 13 (Trixie)** en un sistema de trabajo completo para el **HP ENVY 16**: driver privativo de NVIDIA con **Secure Boot activo**, escritorio a elección sin aplicaciones de relleno, herramientas de desarrollo y una comprobación final de todo el equipo.
 
 ![Debian 13](https://img.shields.io/badge/Debian-13%20Trixie-A81D33?logo=debian&logoColor=white)
 ![Secure Boot](https://img.shields.io/badge/Secure%20Boot-activo-2E7D32)

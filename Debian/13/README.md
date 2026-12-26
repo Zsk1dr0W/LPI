@@ -15,7 +15,7 @@
 - **NVIDIA con Secure Boot.** DKMS compila y firma el driver con una clave propia, que se inscribe en la UEFI. El script comprueba la firma de cada módulo antes de continuar.
 - **Wayland con escala por pantalla.** La pantalla del equipo y el monitor externo reciben cada uno su escala, como en Fedora.
 - **Escritorio a elección.** GNOME, KDE Plasma, XFCE o Cinnamon, sin juegos, suites ni widgets.
-- **Entorno de desarrollo listo.** Go, Rust, PHP, Composer, uv, Node.js, pnpm y PostgreSQL, con paquetes globales sin `sudo`.
+- **Entorno de desarrollo listo.** Go, Rust, PHP, Composer, uv, Node.js, pnpm y PostgreSQL, con paquetes globales sin `sudo` y la carpeta `~/Developer` con su propio icono.
 - **Detalles de uso diario.** Chrome como único navegador, iconos de bandeja, fuentes de programación, asteriscos en la contraseña de sudo y arranque rápido.
 - **Personalización opcional.** Con `--fondo`, el fondo Debian Rojo adaptado a cada pantalla, horizontal o vertical.
 - **Firmware al día.** fwupd vigila LVFS y `--verificar` avisa cuando hay algo nuevo.
@@ -121,6 +121,8 @@ Chrome queda como navegador predeterminado para todos los usuarios (cada uno pue
 
 PostgreSQL arranca con el equipo, escucha solo en `localhost` y tiene un rol con tu usuario para usar `psql` sin contraseña.
 
+Crea **`~/Developer`** junto a Descargas, Documentos e Imágenes, para tus proyectos. En GNOME lleva su propio icono, una carpeta con un martillo al estilo de las carpetas de Adwaita. GNOME guarda el icono de cada carpeta desde la sesión gráfica, así que lo aplica un pequeño ayudante al iniciar sesión, una sola vez por usuario: si borras la carpeta, no vuelve a aparecer.
+
 `npm install -g` y `pnpm add -g` instalan en `~/.local` de tu usuario, sin `sudo`. Así puedes actualizar npm antes de que NodeSource publique la versión nueva (`npm install -g npm@latest`) sin tocar los archivos del paquete `nodejs`, que gestiona `apt`.
 
 Las rutas de Go, Rust y las herramientas de tu usuario se añaden a `~/.bashrc`. Para usarlas sin abrir otra terminal, ejecuta `source ~/.bashrc`.
@@ -211,6 +213,8 @@ Para descargar la versión más reciente, repite el mismo comando con `wget -O`.
 | `/etc/NetworkManager/system-connections/` | Perfil del WiFi |
 | `~/.bashrc` | Rutas de las herramientas de tu usuario |
 | `~/.npmrc` | Paquetes globales de npm en `~/.local` |
+| `~/Developer` | Carpeta para tus proyectos |
+| `/usr/share/icons/hicolor/scalable/places/folder-development.svg`, `/usr/local/libexec/lpi-carpeta-developer` y `/etc/xdg/autostart/lpi-carpeta-developer.desktop` | Icono de `~/Developer` (solo GNOME) |
 | `~/.config/pnpm/config.yaml` | Comandos globales de pnpm en `~/.local/bin` |
 
 Antes de cambiar los repositorios de Debian e `interfaces`, se guarda una copia en `/var/backups/lpi`. El registro completo de cada ejecución queda en `/var/log/lpi.log`.
@@ -270,6 +274,7 @@ Probado en un HP ENVY 16-h1xxx (Intel Core i9-13900H, RTX 4060) con GNOME, con `
 | Wayland con escala por pantalla, ajustes de GNOME, iconos de bandeja, fuentes, herramientas de desarrollo, fwupd, Chrome como único navegador, asteriscos de sudo y arranque rápido | Repitiendo el script sobre ese mismo sistema |
 | Audio HDMI de NVIDIA y ahorro de energía RTD3 | `--verificar` sobre el equipo, con el monitor HP Z24n G3 (sin altavoces) |
 | npm y pnpm sin `sudo` | `npm install -g npm@latest`, y pnpm instalado con el npm 11 de NodeSource y con npm 12; `pnpm add -g` y `pnpm remove -g` probados |
+| Carpeta `~/Developer` con icono | Icono aplicado en el equipo; el paso del script y su ayudante, probados con rutas temporales (aplica el icono una vez y no recrea la carpeta si se borra) |
 | Fondo Debian Rojo | Descarga y verificación SHA-256 desde GitHub con rutas de prueba; instalado en el sistema y comprobado en la pantalla del equipo y en el monitor en horizontal y en vertical |
 | Suspensión `s2idle` | Suspender y despertar: vuelven NVIDIA, el WiFi, el sonido y las dos pantallas |
 | KDE Plasma, XFCE y Cinnamon | Listas de paquetes comprobadas con `apt`; aún no instalados en el equipo |

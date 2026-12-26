@@ -917,6 +917,76 @@ paso_wifi() {
 # antes de instalarlo, porque un error ahí dejaría sin sudo.
 SUDO_PWFEEDBACK=/etc/sudoers.d/lpi-pwfeedback
 
+# ------------------------------------------------- carpeta Developer
+
+# ~/Developer junto a Descargas, Documentos..., con un icono de carpeta de
+# desarrollo (un martillo) al estilo de Adwaita. GNOME guarda el icono de
+# cada carpeta con gio, que necesita la sesión gráfica: lo aplica un ayudante
+# al iniciar sesión, una sola vez por usuario (si borras la carpeta, no vuelve).
+DEV_CARPETA=Developer
+DEV_ICONO=/usr/share/icons/hicolor/scalable/places/folder-development.svg
+DEV_AYUDANTE=/usr/local/libexec/lpi-carpeta-developer
+DEV_AUTOARRANQUE=/etc/xdg/autostart/lpi-carpeta-developer.desktop
+DEV_ICONO_SVG='<?xml version="1.0" encoding="UTF-8"?>
+<svg height="128px" viewBox="0 0 128 128" width="128px" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <linearGradient id="a" gradientTransform="matrix(0.45451 0 0 0.455522 -1210.292114 616.172607)" gradientUnits="userSpaceOnUse" x1="2689.251953" x2="2918.069824" y1="-1106.802979" y2="-1106.802979">
+        <stop offset="0" stop-color="#62a0ea"/>
+        <stop offset="0.0576991" stop-color="#afd4ff"/>
+        <stop offset="0.122204" stop-color="#62a0ea"/>
+        <stop offset="0.873306" stop-color="#62a0ea"/>
+        <stop offset="0.955997" stop-color="#c0d5ea"/>
+        <stop offset="1" stop-color="#62a0ea"/>
+    </linearGradient>
+    <path d="m 21.976562 12 c -5.527343 0 -9.976562 4.460938 -9.976562 10 v 86.03125 c 0 5.542969 4.449219 10 9.976562 10 h 84.042969 c 5.53125 0 9.980469 -4.457031 9.980469 -10 v -72.085938 c 0 -6.628906 -5.359375 -12 -11.972656 -12 h -46.027344 c -2.453125 0 -4.695312 -1.386718 -5.796875 -3.582031 l -1.503906 -2.992187 c -1.65625 -3.292969 -5.019531 -5.371094 -8.699219 -5.371094 z m 0 0" fill="#438de6"/>
+    <path d="m 65.976562 36 c -2.746093 0 -5.226562 1.101562 -7.027343 2.890625 c -2.273438 2.253906 -5.382813 5.109375 -8.632813 5.109375 h -28.339844 c -5.527343 0 -9.976562 4.460938 -9.976562 10 v 54.03125 c 0 5.542969 4.449219 10 9.976562 10 h 84.042969 c 5.53125 0 9.980469 -4.457031 9.980469 -10 v -62.03125 c 0 -5.539062 -4.449219 -10 -9.980469 -10 z m 0 0" fill="url(#a)"/>
+    <path d="m 65.976562 32 c -2.746093 0 -5.226562 1.101562 -7.027343 2.890625 c -2.273438 2.253906 -5.382813 5.109375 -8.632813 5.109375 h -28.339844 c -5.527343 0 -9.976562 4.460938 -9.976562 10 v 55.976562 c 0 5.539063 4.449219 10 9.976562 10 h 84.042969 c 5.53125 0 9.980469 -4.460937 9.980469 -10 v -63.976562 c 0 -5.539062 -4.449219 -10 -9.980469 -10 z m 0 0" fill="#a4caee"/>
+    <g fill="#438de6" transform="rotate(45 64 76)">
+        <path d="m 52 59 h 20 c 2.2 0 4 1.8 4 4 v 3 c 0 2.2 -1.8 4 -4 4 h -20 l -4 -3 v -5 z"/>
+        <rect x="61" y="69" width="6" height="25" rx="3"/>
+    </g>
+</svg>'
+# shellcheck disable=SC2016
+DEV_AYUDANTE_TEXTO='#!/bin/sh
+# LPI: crea ~/Developer con su icono, una vez por usuario
+marca="${XDG_STATE_HOME:-$HOME/.local/state}/lpi/carpeta-developer"
+[ -e "$marca" ] && exit 0
+mkdir -p "$HOME/Developer" &&
+  gio set "$HOME/Developer" metadata::custom-icon-name folder-development &&
+  mkdir -p "${marca%/*}" && touch "$marca"
+'
+DEV_AUTOARRANQUE_TEXTO="[Desktop Entry]
+Type=Application
+Name=LPI: carpeta Developer
+Exec=$DEV_AYUDANTE
+OnlyShowIn=GNOME;
+NoDisplay=true
+"
+
+paso_carpeta_developer() {
+  local u
+  u=$(usuario_real)
+  titulo "Carpeta ~/$DEV_CARPETA"
+  if ((SIMULAR)); then
+    echo "  [simular] crear ~/$DEV_CARPETA para ${u:-?}"
+    [[ $ESCRITORIO == gnome ]] && echo "  [simular] icono en $DEV_ICONO, ayudante $DEV_AYUDANTE y $DEV_AUTOARRANQUE"
+    return
+  fi
+  if [[ -n $u ]] && como_usuario "$u" mkdir -p "$(getent passwd "$u" | cut -d: -f6)/$DEV_CARPETA"; then
+    ok "~/$DEV_CARPETA lista para $u"
+  else
+    aviso "No sé para qué usuario crear ~/$DEV_CARPETA; ejecuta el script con sudo desde tu usuario"
+  fi
+  [[ $ESCRITORIO == gnome ]] || return 0
+  install -d -m 755 "${DEV_ICONO%/*}" "${DEV_AYUDANTE%/*}" "${DEV_AUTOARRANQUE%/*}"
+  printf '%s\n' "$DEV_ICONO_SVG" >"$DEV_ICONO"
+  printf '%s' "$DEV_AYUDANTE_TEXTO" >"$DEV_AYUDANTE"
+  printf '%s' "$DEV_AUTOARRANQUE_TEXTO" >"$DEV_AUTOARRANQUE"
+  chmod 644 "$DEV_ICONO" "$DEV_AUTOARRANQUE"
+  chmod 755 "$DEV_AYUDANTE"
+  gtk-update-icon-cache -q -t /usr/share/icons/hicolor 2>/dev/null || true
+  ok "Icono de carpeta de desarrollo; se aplica al iniciar sesión"
+}
+
 paso_sudo_asteriscos() {
   titulo "Asteriscos en la contraseña de sudo"
   if ((SIMULAR)); then echo "  [simular] escribir y validar $SUDO_PWFEEDBACK"; return; fi
@@ -1207,6 +1277,7 @@ main() {
   paso_chrome
   paso_cli_ia
   paso_dev
+  paso_carpeta_developer
   paso_servicios
   paso_sudo_asteriscos
   paso_arranque

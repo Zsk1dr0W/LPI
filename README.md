@@ -27,6 +27,7 @@ sudo bash envy16-debian.sh --verificar
 - Instala NVIDIA con DKMS y comprueba que la firma de los módulos coincida con la clave.
 - Pone en cola la clave de DKMS para inscribirla en la UEFI.
 - Instala un GNOME sin aplicaciones de relleno, o KDE Plasma.
+- Instala Google Chrome desde el paquete oficial y `fonts-liberation`.
 - Desactiva SSH y activa `ufw`.
 - Pasa el WiFi del instalador a NetworkManager, con la misma red y clave.
 
@@ -36,7 +37,7 @@ sudo bash envy16-debian.sh --verificar
 |---|---|
 | `--gnome` | GNOME reducido (por defecto) |
 | `--kde` | KDE Plasma reducido |
-| `--sin-escritorio` | Solo consola |
+| `--sin-escritorio` | Solo consola, sin Chrome |
 | `--con-ssh` | Conserva SSH y lo permite en el firewall |
 | `--extras` | Herramientas de diagnóstico gráfico y sensores |
 | `--simular` | Muestra los pasos sin cambiar nada |

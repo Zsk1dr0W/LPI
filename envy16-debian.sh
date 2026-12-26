@@ -11,7 +11,7 @@
 # Opciones:
 #   --gnome            Escritorio GNOME sin aplicaciones de relleno (por defecto)
 #   --kde              Escritorio KDE Plasma reducido
-#   --sin-escritorio   Solo consola
+#   --sin-escritorio   Solo consola (tampoco instala Chrome)
 #   --con-ssh          Conserva el servidor SSH y lo permite en el firewall
 #   --extras           Añade mesa-utils, vulkan-tools, vainfo, lm-sensors, nvtop
 #   --simular          Muestra lo que haría, sin cambiar nada (no necesita root)
@@ -38,6 +38,7 @@ MOK_CERT=/var/lib/dkms/mok.pub
 INTERFACES=/etc/network/interfaces
 DIR_NM=/etc/NetworkManager/system-connections
 COMPONENTES="main contrib non-free non-free-firmware"
+CHROME_URL=https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
 
 PKG_BASE=(
   sudo ca-certificates curl git gh pciutils usbutils rfkill
@@ -257,6 +258,35 @@ paso_escritorio() {
   ejecutar systemctl set-default graphical.target
 }
 
+# ------------------------------------------------------------ Google Chrome
+
+# El .deb oficial configura también el repositorio de Google, así que después
+# Chrome se actualiza con apt como el resto del sistema.
+descargar_chrome() { # archivo de destino
+  curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$1" "$CHROME_URL" &&
+    [[ $(dpkg-deb -f "$1" Package 2>/dev/null) == google-chrome-stable ]]
+}
+
+paso_chrome() {
+  [[ $ESCRITORIO != no ]] || return 0
+  titulo "Google Chrome"
+  apt_instalar fonts-liberation   # fuentes que Chrome necesita
+  if dpkg-query -W -f='${Status}' google-chrome-stable 2>/dev/null | grep 'ok installed' >/dev/null; then
+    ok "Chrome ya está instalado"; return
+  fi
+  if ((SIMULAR)); then echo "  [simular] descargar e instalar $CHROME_URL"; return; fi
+  local dir
+  dir=$(mktemp -d)
+  chmod 755 "$dir"                # apt lee el archivo con el usuario _apt
+  # Si Google no responde, el resto de la instalación debe continuar.
+  if descargar_chrome "$dir/chrome.deb" && apt_instalar "$dir/chrome.deb"; then
+    ok "Chrome instalado"
+  else
+    aviso "No se pudo instalar Chrome; repite el script más tarde"
+  fi
+  rm -rf "$dir"
+}
+
 # --------------------------------------------------------------------- WiFi
 
 # Lee el valor de una opción dentro del bloque "iface $2 inet ..." de $1.
@@ -417,6 +447,10 @@ verificar() {
     aviso "Ejecútalo con sudo para revisar también el firewall y el kernel"
   fi
 
+  if [[ $(systemctl get-default) == graphical.target ]]; then
+    if command -v google-chrome-stable >/dev/null; then ok "Google Chrome"; else ojo "Google Chrome no está instalado"; fi
+  fi
+
   titulo "Resultado: $fallos fallos, $avisos avisos"
   ((fallos == 0))
 }
@@ -476,6 +510,7 @@ main() {
   if ((EXTRAS)); then apt_instalar "${PKG_EXTRAS[@]}"; fi
   paso_nvidia
   paso_escritorio
+  paso_chrome
   paso_servicios
   paso_mok
   paso_wifi          # al final, para no arriesgar la red durante la descarga

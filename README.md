@@ -16,6 +16,9 @@ LPI reúne scripts de post-instalación probados en un mismo equipo, el **HP ENV
 | Debian | [14 (Forky)](Debian/14/README.md) | `lpi-debian14.sh` | En preparación |
 | Fedora | [44](Fedora/44/README.md) | `lpi-fedora44.sh` | En preparación |
 | Fedora | [45](Fedora/45/README.md) | `lpi-fedora45.sh` | En preparación |
+| Rocky Linux | [8](Rocky/8/README.md) | `lpi-rocky8.sh` | Hardware probado con GNOME · script en preparación |
+| Rocky Linux | [9](Rocky/9/README.md) | `lpi-rocky9.sh` | Hardware probado con GNOME · script en preparación |
+| Rocky Linux | [10](Rocky/10/README.md) | `lpi-rocky10.sh` | Hardware probado con GNOME · script en preparación |
 
 Cada carpeta tiene su propia documentación con la instalación paso a paso, las opciones y los problemas conocidos de esa versión.
 

@@ -5,12 +5,15 @@
 #                    con el driver privativo de NVIDIA y Secure Boot activo.
 #
 # Uso (desde tty1, tras una instalación mínima con internet):
-#   sudo bash envy16-debian.sh                  Instala todo, con GNOME limpio
+#   sudo bash envy16-debian.sh                  Instala todo; pregunta qué escritorio
 #   sudo bash envy16-debian.sh --verificar      Comprueba todo tras reiniciar
 #
 # Opciones:
-#   --gnome            Escritorio GNOME sin aplicaciones de relleno (por defecto)
-#   --kde              Escritorio KDE Plasma reducido
+#   Sin ninguna de las cinco siguientes, muestra un menú para elegir escritorio.
+#   --gnome            Escritorio GNOME mínimo
+#   --kde              Escritorio KDE Plasma mínimo
+#   --xfce             Escritorio XFCE mínimo
+#   --cinnamon         Escritorio Cinnamon mínimo
 #   --sin-escritorio   Solo consola (tampoco instala Chrome)
 #   --con-ssh          Conserva el servidor SSH y lo permite en el firewall
 #   --extras           Añade mesa-utils, vulkan-tools, vainfo, lm-sensors, nvtop
@@ -24,7 +27,7 @@ set -Eeuo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export LC_ALL=C.UTF-8
 
-ESCRITORIO=gnome
+ESCRITORIO=""       # vacío: se pregunta con un menú
 CON_SSH=0
 EXTRAS=0
 SIMULAR=0
@@ -60,7 +63,9 @@ PKG_BASE=(
 PKG_NVIDIA=(nvidia-driver nvidia-kernel-dkms nvidia-smi nvidia-settings
   nvidia-persistenced firmware-nvidia-gsp)
 PKG_EXTRAS=(mesa-utils vulkan-tools vainfo lm-sensors nvtop)
-# Se instalan sin "recomendados": así no entran juegos, mapas, tiempo, etc.
+# Escritorios mínimos, sin "recomendados": no entran juegos, mapas, tiempo,
+# suites ni widgets. GNOME es la referencia (lista probada en el ENVY 16); los
+# demás llevan el equivalente de cada aplicación suya y nada más.
 PKG_GNOME=(
   gdm3 gnome-shell gnome-session gnome-session-xsession xserver-xorg
   gnome-control-center gnome-keyring libpam-gnome-keyring
@@ -71,13 +76,35 @@ PKG_GNOME=(
   gstreamer1.0-libav gstreamer1.0-pipewire
   firefox-esr firefox-esr-l10n-es-es fonts-noto-core fonts-noto-color-emoji
 )
+# Lo que GNOME trae en su lista y comparten los demás escritorios.
+PKG_ESCRITORIO_COMUN=(
+  xserver-xorg switcheroo-control cups gstreamer1.0-plugins-good
+  gstreamer1.0-libav firefox-esr firefox-esr-l10n-es-es
+  fonts-noto-core fonts-noto-color-emoji
+)
 PKG_KDE=(
-  sddm sddm-theme-breeze plasma-desktop plasma-workspace xserver-xorg
-  plasma-nm plasma-pa powerdevil bluedevil kscreen kde-config-gtk-style
-  kde-config-sddm polkit-kde-agent-1 xdg-desktop-portal-kde
-  dolphin konsole kate ark kcalc kde-spectacle okular gwenview
-  switcheroo-control cups gstreamer1.0-libav
-  firefox-esr firefox-esr-l10n-es-es fonts-noto-core fonts-noto-color-emoji
+  sddm sddm-theme-breeze plasma-desktop plasma-workspace plasma-nm plasma-pa
+  powerdevil bluedevil kscreen kde-config-gtk-style kde-config-sddm
+  polkit-kde-agent-1 xdg-desktop-portal-kde print-manager
+  konsole dolphin kate plasma-systemmonitor partitionmanager kcalc kamoso
+  gwenview okular kde-spectacle ark
+)
+PKG_XFCE=(
+  lightdm lightdm-gtk-greeter xfce4 xfce4-power-manager xfce4-notifyd
+  network-manager-gnome blueman pavucontrol mate-polkit gnome-keyring
+  libpam-gnome-keyring gvfs-backends gvfs-fuse xdg-desktop-portal-gtk
+  xdg-user-dirs-gtk thunar-volman system-config-printer
+  xfce4-terminal mousepad xfce4-taskmanager gnome-disk-utility
+  gnome-calculator gnome-snapshot ristretto atril xfce4-screenshooter
+  xarchiver thunar-archive-plugin
+)
+PKG_CINNAMON=(
+  lightdm slick-greeter cinnamon-core cinnamon-l10n network-manager-gnome
+  blueman gnome-keyring libpam-gnome-keyring gvfs-backends gvfs-fuse
+  xdg-desktop-portal-gtk xdg-user-dirs-gtk system-config-printer
+  gnome-terminal gnome-text-editor gnome-system-monitor gnome-disk-utility
+  gnome-calculator gnome-snapshot loupe evince gnome-screenshot
+  file-roller nemo-fileroller
 )
 
 # ---------------------------------------------------------------- utilidades
@@ -253,13 +280,74 @@ EOF
 
 # --------------------------------------------------------------- escritorio
 
+# Menú para elegir escritorio. Lee de /dev/tty, así funciona aunque la salida
+# vaya al registro. Sin terminal (ejecución desatendida) se queda con GNOME.
+elegir_escritorio() {
+  [[ -z $ESCRITORIO ]] || return 0
+  if ! { : </dev/tty >/dev/tty; } 2>/dev/null; then
+    ESCRITORIO=gnome
+    aviso "Sin terminal para preguntar: se instala GNOME (usa --kde, --xfce...)"
+    return
+  fi
+  local resp
+  while true; do
+    cat >/dev/tty <<'EOF'
+
+  ¿Qué escritorio quieres instalar?
+    1) GNOME          moderno, Wayland
+    2) KDE Plasma     muy configurable, estilo Windows
+    3) XFCE           ligero y clásico (X11)
+    4) Cinnamon       clásico y cómodo, estilo Linux Mint (X11)
+    5) Ninguno        solo consola (tampoco instala Chrome)
+
+EOF
+    read -r -p "  Elige 1-5 [1]: " resp </dev/tty >/dev/tty 2>&1 || resp=1
+    case ${resp:-1} in
+      1) ESCRITORIO=gnome ;;
+      2) ESCRITORIO=kde ;;
+      3) ESCRITORIO=xfce ;;
+      4) ESCRITORIO=cinnamon ;;
+      5) ESCRITORIO=no ;;
+      *) echo "  Opción no válida" >/dev/tty; continue ;;
+    esac
+    break
+  done
+}
+
+# Si ya había otro escritorio, deja como gestor de inicio de sesión el del
+# escritorio recién elegido (apt en modo no interactivo conserva el anterior).
+fijar_gestor_sesion() { # paquete unidad
+  local dm=$1 unidad=$2
+  ejecutar sh -c "echo /usr/sbin/$dm >/etc/X11/default-display-manager"
+  ejecutar sh -c "echo '$dm shared/default-x-display-manager select $dm' | debconf-set-selections"
+  ejecutar systemctl enable --force "$unidad"
+  ok "Pantalla de inicio de sesión: $dm"
+}
+
+# Baloo (indexador de archivos de KDE) es dependencia de Dolphin: no se puede
+# quitar, pero se apaga para todos los usuarios y no consume CPU ni disco.
+desactivar_baloo() {
+  ejecutar install -d -m 755 /etc/xdg
+  ejecutar sh -c 'printf "[Basic Settings]\nIndexing-Enabled=false\n" >/etc/xdg/baloofilerc'
+  ok "Indexador de archivos (Baloo) desactivado"
+}
+
 paso_escritorio() {
   case $ESCRITORIO in
     no) titulo "Escritorio: ninguno"; return ;;
-    gnome) titulo "Escritorio GNOME limpio"
-           apt_instalar --no-install-recommends "${PKG_GNOME[@]}" ;;
-    kde)   titulo "Escritorio KDE Plasma reducido"
-           apt_instalar --no-install-recommends "${PKG_KDE[@]}" ;;
+    gnome)    titulo "Escritorio GNOME mínimo"
+              apt_instalar --no-install-recommends "${PKG_GNOME[@]}"
+              fijar_gestor_sesion gdm3 gdm.service ;;
+    kde)      titulo "Escritorio KDE Plasma mínimo"
+              apt_instalar --no-install-recommends "${PKG_KDE[@]}" "${PKG_ESCRITORIO_COMUN[@]}"
+              fijar_gestor_sesion sddm sddm.service
+              desactivar_baloo ;;
+    xfce)     titulo "Escritorio XFCE mínimo"
+              apt_instalar --no-install-recommends "${PKG_XFCE[@]}" "${PKG_ESCRITORIO_COMUN[@]}"
+              fijar_gestor_sesion lightdm lightdm.service ;;
+    cinnamon) titulo "Escritorio Cinnamon mínimo"
+              apt_instalar --no-install-recommends "${PKG_CINNAMON[@]}" "${PKG_ESCRITORIO_COMUN[@]}"
+              fijar_gestor_sesion lightdm lightdm.service ;;
   esac
   ejecutar systemctl set-default graphical.target
 }
@@ -555,6 +643,8 @@ main() {
     case $1 in
       --gnome) ESCRITORIO=gnome ;;
       --kde) ESCRITORIO=kde ;;
+      --xfce) ESCRITORIO=xfce ;;
+      --cinnamon) ESCRITORIO=cinnamon ;;
       --sin-escritorio) ESCRITORIO=no ;;
       --con-ssh) CON_SSH=1 ;;
       --extras) EXTRAS=1 ;;
@@ -577,6 +667,7 @@ main() {
   MOK_PENDIENTE=0
 
   comprobaciones
+  elegir_escritorio  # se pregunta al principio; luego todo es desatendido
   paso_repositorios
   titulo "Paquetes base, firmware, audio y energía"
   apt_instalar "${PKG_BASE[@]}"

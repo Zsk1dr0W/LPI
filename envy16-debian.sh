@@ -590,6 +590,30 @@ paso_servicios() {
 
 # ------------------------------------------------------------- verificación
 
+# udisks2 anterior a 2.12 toma el tamaño de un NVMe del campo TNVMCAP, que
+# muchos SSD (este SK hynix incluido) dejan en 0: entonces GNOME muestra
+# "Capacidad del disco: (null)" en Acerca de. Se corrigió en udisks2 2.12.0.
+UDISKS_CORREGIDO=2.12.0
+
+disco_sin_tamano() { # ¿algún disco interno que udisks2 ve con tamaño 0?
+  local d
+  for d in $(busctl --system --list tree org.freedesktop.UDisks2 2>/dev/null | grep '/drives/'); do
+    [[ $(busctl --system get-property org.freedesktop.UDisks2 "$d" \
+      org.freedesktop.UDisks2.Drive Removable Size 2>/dev/null | tr '\n' ' ') == "b false t 0 " ]] && return 0
+  done
+  return 1
+}
+
+# Primera versión de udisks2 con la corrección en los repositorios configurados,
+# como "versión origen"; vacío si aún no hay ninguna.
+udisks_corregido_disponible() {
+  LC_ALL=C apt-cache madison udisks2 2>/dev/null | awk -F' [|] ' -v min="$UDISKS_CORREGIDO" '
+    $3 ~ / Packages$/ {
+      v = $2; gsub(/ /, "", v)
+      if (system("dpkg --compare-versions " v " ge " min) == 0) {
+        split($3, o, " "); sub(/\/.*/, "", o[2]); print v, o[2]; exit } }'
+}
+
 verificar() {
   local fallos=0 avisos=0 k mod sb="" d video=0 malos u casa
   mal()  { fallo "$*"; fallos=$((fallos + 1)); }
@@ -647,6 +671,18 @@ verificar() {
   malos=$(systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')
   if [[ -z $malos ]]; then ok "Sin servicios fallidos"; else mal "Servicios fallidos: $malos"; fi
   if [[ -z $(dpkg --audit 2>&1) ]]; then ok "Sin paquetes rotos"; else mal "Hay paquetes a medias: sudo dpkg --configure -a"; fi
+  if disco_sin_tamano; then
+    d=$(udisks_corregido_disponible)
+    if dpkg --compare-versions "$(dpkg-query -W -f='${Version}' udisks2 2>/dev/null)" ge "$UDISKS_CORREGIDO"; then
+      ojo "udisks2 ya tiene la corrección, pero sigue sin ver el tamaño del disco: reinicia"
+    elif [[ -n $d ]]; then
+      ojo "Ya hay udisks2 ${d% *} (${d#* }) con la corrección de la capacidad del disco: sudo apt install -t ${d#* } udisks2"
+    else
+      # Informativo: no cuenta como aviso hasta que haya solución instalable.
+      aviso "Acerca de no muestra la capacidad del disco: falla de udisks2 $(dpkg-query -W -f='${Version}' udisks2 2>/dev/null) con este SSD."
+      echo "         Se corrige con udisks2 $UDISKS_CORREGIDO, que llegará con Debian 14; este aviso lo dirá."
+    fi
+  fi
   if ((EUID == 0)); then
     malos=$(journalctl -k -b --no-pager 2>/dev/null |
       grep -iE 'cs35l41.*(fail|error)|module verification failed|Loading of .*module.* is rejected|failed to load firmware' | head -5 || true)

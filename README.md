@@ -53,6 +53,7 @@ Para usar las herramientas de terminal sin reiniciar, ejecuta `source ~/.bashrc`
 
 ## Notas
 
+- En Acerca de, "Capacidad del disco" aparece como `(null)`: el SSD SK hynix PC801 no informa su capacidad total (TNVMCAP = 0) y udisks2 2.10, el de Debian 13, la toma de ahí. Se corrige con udisks2 2.12, que llegará con Debian 14. El disco funciona con normalidad y `--verificar` avisa cuando la versión corregida esté disponible.
 - No borres `/var/lib/dkms/mok.key` ni `mok.pub`: firman los módulos en cada kernel nuevo.
 - Los archivos modificados se respaldan en `/var/backups/envy16-debian`. La copia de `interfaces` contiene la clave del WiFi; bórrala cuando todo funcione.
 - Los paquetes y la lógica están comprobados en un ENVY 16-h1xxx, pero el script aún no se ha ejecutado completo en una instalación desde cero.

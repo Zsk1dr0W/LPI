@@ -69,6 +69,7 @@ sudo bash lpi-debian13.sh --verificar
 | Arranque | Menú de GRUB oculto durante 1 segundo (`Esc` lo muestra), en `/etc/default/grub.d/lpi.cfg` |
 | Red | Mueve el WiFi del instalador a NetworkManager, con la misma red y clave |
 | Seguridad | Firewall `ufw` activo (entrada bloqueada) y SSH desactivado |
+| sudo | Muestra un asterisco por cada carácter al escribir la contraseña, como en Ubuntu y Fedora |
 | Utilidades | `git`, `gh`, `curl` y `build-essential` |
 
 ### Escritorio
@@ -169,6 +170,7 @@ Para descargar la versión más reciente, repite el mismo comando con `wget -O`.
 | `/usr/share/glib-2.0/schemas/90_lpi.gschema.override` | Valores por defecto de GNOME |
 | `/etc/default/grub.d/lpi.cfg` | Tiempo del menú de GRUB |
 | `/etc/xdg/mimeapps.list` | Chrome como navegador predeterminado |
+| `/etc/sudoers.d/lpi-pwfeedback` | Asteriscos en la contraseña de sudo (validado con `visudo`) |
 | `/etc/network/interfaces` | Libera el WiFi para NetworkManager |
 | `/etc/X11/default-display-manager` y `display-manager.service` | Pantalla de inicio de sesión del escritorio elegido |
 | `/etc/xdg/baloofilerc` | Desactiva Baloo (solo KDE) |

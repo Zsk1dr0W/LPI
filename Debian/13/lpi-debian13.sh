@@ -818,6 +818,26 @@ paso_wifi() {
 
 # ---------------------------------------------------- servicios y seguridad
 
+# Asteriscos al escribir la contraseña de sudo, como en Ubuntu y Fedora.
+# Archivo propio en sudoers.d (no se toca /etc/sudoers); se valida con visudo
+# antes de instalarlo, porque un error ahí dejaría sin sudo.
+SUDO_PWFEEDBACK=/etc/sudoers.d/lpi-pwfeedback
+
+paso_sudo_asteriscos() {
+  titulo "Asteriscos en la contraseña de sudo"
+  if ((SIMULAR)); then echo "  [simular] escribir y validar $SUDO_PWFEEDBACK"; return; fi
+  local tmp
+  tmp=$(mktemp)
+  printf '# LPI: muestra asteriscos al escribir la contraseña de sudo\nDefaults pwfeedback\n' >"$tmp"
+  if visudo -c -q -f "$tmp" >/dev/null 2>&1; then
+    install -m 440 -o root -g root "$tmp" "$SUDO_PWFEEDBACK"
+    ok "sudo muestra un asterisco por cada carácter de la contraseña"
+  else
+    aviso "visudo rechazó la configuración; no se toca sudo"
+  fi
+  rm -f "$tmp"
+}
+
 paso_servicios() {
   titulo "Energía, temperatura, SSH y firewall"
   ejecutar systemctl enable thermald power-profiles-daemon NetworkManager bluetooth fstrim.timer
@@ -1080,6 +1100,7 @@ main() {
   paso_cli_ia
   paso_dev
   paso_servicios
+  paso_sudo_asteriscos
   paso_arranque
   paso_mok
   paso_wifi          # al final, para no arriesgar la red durante la descarga

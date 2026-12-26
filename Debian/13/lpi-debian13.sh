@@ -78,12 +78,12 @@ PKG_GNOME=(
   gvfs-backends gvfs-fuse xdg-desktop-portal-gnome xdg-user-dirs-gtk
   switcheroo-control cups libcanberra-pulse gstreamer1.0-plugins-good
   gstreamer1.0-libav gstreamer1.0-pipewire
-  firefox-esr firefox-esr-l10n-es-es fonts-noto-core fonts-noto-color-emoji
+  fonts-noto-core fonts-noto-color-emoji
 )
 # Lo que GNOME trae en su lista y comparten los demás escritorios.
 PKG_ESCRITORIO_COMUN=(
   xserver-xorg switcheroo-control cups gstreamer1.0-plugins-good
-  gstreamer1.0-libav firefox-esr firefox-esr-l10n-es-es
+  gstreamer1.0-libav
   fonts-noto-core fonts-noto-color-emoji
 )
 PKG_KDE=(
@@ -483,24 +483,56 @@ descargar_chrome() { # archivo de destino
     [[ $(dpkg-deb -f "$1" Package 2>/dev/null) == google-chrome-stable ]]
 }
 
+# Chrome es el único navegador y el predeterminado. Este archivo es el valor
+# de partida para todos los usuarios; la elección de cada uno manda.
+MIMEAPPS=/etc/xdg/mimeapps.list
+MIMEAPPS_TEXTO='[Default Applications]
+text/html=google-chrome.desktop
+application/xhtml+xml=google-chrome.desktop
+x-scheme-handler/http=google-chrome.desktop
+x-scheme-handler/https=google-chrome.desktop
+x-scheme-handler/about=google-chrome.desktop
+x-scheme-handler/unknown=google-chrome.desktop
+'
+PKG_FIREFOX=(firefox-esr firefox-esr-l10n-es-es)
+
+instalado() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'ok installed'; }
+
 paso_chrome() {
   [[ $ESCRITORIO != no ]] || return 0
-  titulo "Google Chrome"
+  titulo "Google Chrome (navegador predeterminado)"
   apt_instalar fonts-liberation   # fuentes que Chrome necesita
-  if dpkg-query -W -f='${Status}' google-chrome-stable 2>/dev/null | grep 'ok installed' >/dev/null; then
-    ok "Chrome ya está instalado"; return
-  fi
-  if ((SIMULAR)); then echo "  [simular] descargar e instalar $CHROME_URL"; return; fi
-  local dir
-  dir=$(mktemp -d)
-  chmod 755 "$dir"                # apt lee el archivo con el usuario _apt
-  # Si Google no responde, el resto de la instalación debe continuar.
-  if descargar_chrome "$dir/chrome.deb" && apt_instalar "$dir/chrome.deb"; then
-    ok "Chrome instalado"
+  if instalado google-chrome-stable; then
+    ok "Chrome ya está instalado"
+  elif ((SIMULAR)); then
+    echo "  [simular] descargar e instalar $CHROME_URL"
   else
-    aviso "No se pudo instalar Chrome; repite el script más tarde"
+    local dir
+    dir=$(mktemp -d)
+    chmod 755 "$dir"                # apt lee el archivo con el usuario _apt
+    # Si Google no responde, el resto de la instalación debe continuar.
+    if descargar_chrome "$dir/chrome.deb" && apt_instalar "$dir/chrome.deb"; then
+      ok "Chrome instalado"
+    else
+      aviso "No se pudo instalar Chrome; se instala Firefox para no quedar sin navegador"
+      apt_instalar --no-install-recommends "${PKG_FIREFOX[@]}" || true
+    fi
+    rm -rf "$dir"
   fi
-  rm -rf "$dir"
+  if ((SIMULAR)); then
+    echo "  [simular] Chrome como navegador predeterminado ($MIMEAPPS) y quitar Firefox"; return
+  fi
+  instalado google-chrome-stable || return 0
+  printf '%s' "$MIMEAPPS_TEXTO" >"$MIMEAPPS"
+  chmod 644 "$MIMEAPPS"
+  update-alternatives --set x-www-browser /usr/bin/google-chrome-stable >/dev/null 2>&1 || true
+  update-alternatives --set gnome-www-browser /usr/bin/google-chrome-stable >/dev/null 2>&1 || true
+  ok "Chrome es el navegador predeterminado"
+  # Versiones anteriores del script instalaban Firefox; con Chrome ya no hace falta.
+  if instalado firefox-esr; then
+    ejecutar env DEBIAN_FRONTEND=noninteractive apt-get purge -y "${PKG_FIREFOX[@]}"
+    ok "Firefox desinstalado (tus perfiles en ~/.mozilla no se tocan)"
+  fi
 }
 
 # ----------------------------------------- Claude Code, Antigravity y Codex
@@ -949,6 +981,9 @@ verificar() {
 
   if [[ $(systemctl get-default) == graphical.target ]]; then
     if command -v google-chrome-stable >/dev/null; then ok "Google Chrome"; else ojo "Google Chrome no está instalado"; fi
+    if instalado firefox-esr && command -v google-chrome-stable >/dev/null; then
+      ojo "Firefox sigue instalado; al repetir el script se quita y Chrome queda como único navegador"
+    fi
   fi
 
   u=$(usuario_real)

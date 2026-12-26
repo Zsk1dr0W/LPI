@@ -87,7 +87,7 @@ Se instala sin paquetes recomendados. GNOME es la referencia; los demás llevan 
 | Cámara | Cámara | Kamoso | Cámara | Cámara |
 | Imágenes / PDF | Loupe / Evince | Gwenview / Okular | Ristretto / Atril | Loupe / Evince |
 
-Todos incluyen Firefox, impresión, códecs y fuentes Noto. KDE, XFCE y Cinnamon añaden capturas de pantalla y un descompresor, que GNOME ya trae integrados. En KDE se desactiva el indexador de archivos Baloo.
+Todos incluyen impresión, códecs y fuentes Noto. El navegador es Google Chrome (ver Aplicaciones). KDE, XFCE y Cinnamon añaden capturas de pantalla y un descompresor, que GNOME ya trae integrados. En KDE se desactiva el indexador de archivos Baloo.
 
 Todos los escritorios incluyen las fuentes de programación **JetBrains Mono** y **Fira Code**, con ligaduras.
 
@@ -97,10 +97,12 @@ En GNOME quedan por defecto, para todos los usuarios: el **tema oscuro**, los bo
 
 | Aplicación | Origen | Actualización |
 |---|---|---|
-| Google Chrome | Paquete oficial de Google | `apt` |
+| Google Chrome | Paquete oficial de Google; navegador predeterminado y único | `apt` |
 | Claude Code (`claude`) | Instalador oficial, en tu usuario | La de la propia herramienta |
 | Antigravity (`agy`) | Instalador oficial, en tu usuario | La de la propia herramienta |
 | Codex (`codex`) | Instalador oficial, en tu usuario | La de la propia herramienta |
+
+Chrome queda como navegador predeterminado para todos los usuarios (cada uno puede elegir otro en Ajustes). Firefox no se instala: si un equipo ya lo tiene, el script lo desinstala una vez que Chrome está instalado, sin tocar los perfiles de `~/.mozilla`. Si Chrome no se pudiera descargar, se instala Firefox como respaldo.
 
 ### Desarrollo
 
@@ -146,7 +148,7 @@ Si se ejecuta por SSH, el script lo detecta y conserva SSH para no cortar la con
 | Hardware | Gráficos Intel, audio SOF y firmware de los amplificadores Cirrus, Bluetooth y cámara |
 | Red y seguridad | WiFi, internet, SSH y firewall |
 | Sistema | Servicios fallidos, paquetes a medias, actualizaciones de firmware en LVFS, errores de firmware o de firma en el kernel |
-| Aplicaciones | Chrome, Claude Code, Antigravity y Codex |
+| Aplicaciones | Chrome (y que Firefox ya no esté), Claude Code, Antigravity y Codex |
 | Desarrollo | Cada herramienta, y que PostgreSQL esté activo solo en `localhost` |
 
 Con `sudo` revisa también el firewall a fondo y los mensajes del kernel.
@@ -166,6 +168,7 @@ Para descargar la versión más reciente, repite el mismo comando con `wget -O`.
 | `/etc/modprobe.d/nvidia-wayland.conf` | Opciones de NVIDIA para Wayland |
 | `/usr/share/glib-2.0/schemas/90_lpi.gschema.override` | Valores por defecto de GNOME |
 | `/etc/default/grub.d/lpi.cfg` | Tiempo del menú de GRUB |
+| `/etc/xdg/mimeapps.list` | Chrome como navegador predeterminado |
 | `/etc/network/interfaces` | Libera el WiFi para NetworkManager |
 | `/etc/X11/default-display-manager` y `display-manager.service` | Pantalla de inicio de sesión del escritorio elegido |
 | `/etc/xdg/baloofilerc` | Desactiva Baloo (solo KDE) |

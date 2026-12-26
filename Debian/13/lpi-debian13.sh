@@ -952,7 +952,10 @@ marca="${XDG_STATE_HOME:-$HOME/.local/state}/lpi/carpeta-developer"
 [ -e "$marca" ] && exit 0
 mkdir -p "$HOME/Developer" &&
   gio set "$HOME/Developer" metadata::custom-icon-name folder-development &&
-  mkdir -p "${marca%/*}" && touch "$marca"
+  mkdir -p "${marca%/*}" && touch "$marca" || exit 1
+# Nautilus guarda en memoria la información de las carpetas: si ya arrancó,
+# se reinicia para que muestre el icono (recién iniciada la sesión, sin ventanas).
+if pgrep -u "$(id -u)" -x nautilus >/dev/null; then nautilus -q; fi
 '
 DEV_AUTOARRANQUE_TEXTO="[Desktop Entry]
 Type=Application

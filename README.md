@@ -25,8 +25,10 @@ sudo bash envy16-debian.sh --verificar
 - Activa `contrib`, `non-free` y `non-free-firmware`.
 - Instala firmware, microcódigo, audio, gestión de energía, `git`, `gh` y `curl`.
 - Instala NVIDIA con DKMS y comprueba que la firma de los módulos coincida con la clave.
+- Activa en NVIDIA `modeset` y la conservación de la memoria de vídeo al suspender. Sin eso GDM desactiva Wayland y GNOME queda en X11, con una sola escala para la pantalla del equipo y el monitor externo; en Wayland cada pantalla tiene la suya, como en Fedora.
 - Pone en cola la clave de DKMS para inscribirla en la UEFI.
 - Pregunta qué escritorio instalar (GNOME, KDE Plasma, XFCE, Cinnamon o ninguno) y lo instala sin "recomendados": sin juegos, mapas, tiempo, suites ni widgets. GNOME es la referencia y los demás llevan el equivalente de cada aplicación suya: terminal, archivos, editor de texto, monitor del sistema, discos, calculadora, cámara, visor de imágenes y de PDF, Firefox e impresión. En KDE se desactiva el indexador Baloo.
+- En GNOME deja por defecto, para todos los usuarios: tema oscuro y botones de minimizar, maximizar y cerrar en las ventanas.
 - Instala Google Chrome desde el paquete oficial y `fonts-liberation`.
 - Instala Claude Code (`claude`), Antigravity (`agy`) y Codex (`codex`) para tu usuario, con sus instaladores oficiales, y añade `~/.local/bin` al `PATH`.
 - Desactiva SSH y activa `ufw`.

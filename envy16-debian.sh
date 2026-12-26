@@ -214,6 +214,16 @@ modulo_firmado_con() {
   [[ -n $a && $a == "$b" ]]
 }
 
+# Sin estas opciones GDM desactiva Wayland (sus reglas udev lo exigen) y GNOME
+# queda en X11, con una sola escala para todas las pantallas. En Debian los
+# módulos se llaman nvidia-current*. La memoria de vídeo se guarda en
+# /var/tmp al suspender: /tmp es RAM en Debian 13.
+NVIDIA_OPCIONES=/etc/modprobe.d/nvidia-wayland.conf
+NVIDIA_OPCIONES_TEXTO="# envy16-debian: Wayland con NVIDIA (escala propia para cada pantalla)
+options nvidia-current-drm modeset=1
+options nvidia-current NVreg_PreserveVideoMemoryAllocations=1 NVreg_TemporaryFilePath=/var/tmp
+"
+
 modulo_nvidia() { # ruta del módulo principal para el kernel $1
   find "/lib/modules/$1/updates" -name 'nvidia-current.ko*' -print -quit 2>/dev/null || true
 }
@@ -246,6 +256,15 @@ paso_nvidia() {
     fi
   done
   ((fallos == 0)) || morir "NVIDIA no quedó bien instalado; no sigo."
+  if ((SIMULAR)); then
+    echo "  [simular] escribir $NVIDIA_OPCIONES (modeset y memoria de vídeo)"
+  else
+    printf '%s' "$NVIDIA_OPCIONES_TEXTO" >"$NVIDIA_OPCIONES"
+    chmod 644 "$NVIDIA_OPCIONES"
+    ok "Opciones de NVIDIA para Wayland en $NVIDIA_OPCIONES"
+  fi
+  # GDM también exige estos servicios para ofrecer Wayland
+  ejecutar systemctl enable nvidia-suspend.service nvidia-hibernate.service nvidia-resume.service
   ejecutar update-initramfs -u -k all
 }
 
@@ -350,6 +369,33 @@ paso_escritorio() {
               fijar_gestor_sesion lightdm lightdm.service ;;
   esac
   ejecutar systemctl set-default graphical.target
+}
+
+# ----------------------------------------------------------- ajustes GNOME
+
+# Valores por defecto de GNOME para todos los usuarios. Cada uno puede
+# cambiarlos después en Ajustes o con gsettings; no pisan lo ya personalizado.
+GNOME_OVERRIDE=/usr/share/glib-2.0/schemas/90_envy16-debian.gschema.override
+GNOME_AJUSTES="[org.gnome.desktop.interface]
+color-scheme='prefer-dark'
+
+[org.gnome.desktop.wm.preferences]
+button-layout='appmenu:minimize,maximize,close'
+"
+
+paso_ajustes_gnome() {
+  [[ $ESCRITORIO == gnome ]] || return 0
+  titulo "Ajustes de GNOME"
+  if ((SIMULAR)); then
+    echo "  [simular] escribir $GNOME_OVERRIDE:"
+    printf '%s' "$GNOME_AJUSTES" | sed 's/^/      /'
+    echo "  [simular] glib-compile-schemas /usr/share/glib-2.0/schemas"
+    return
+  fi
+  printf '%s' "$GNOME_AJUSTES" >"$GNOME_OVERRIDE"
+  chmod 644 "$GNOME_OVERRIDE"
+  glib-compile-schemas /usr/share/glib-2.0/schemas
+  ok "Tema oscuro y botones de minimizar, maximizar y cerrar"
 }
 
 # ------------------------------------------------------------ Google Chrome
@@ -565,6 +611,18 @@ verificar() {
   if mod=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>&1); then ok "$mod"
   else mal "nvidia-smi no responde"; fi
   if [[ -d /sys/module/nouveau ]]; then mal "nouveau está cargado"; else ok "nouveau no está cargado"; fi
+  if grep -qs 'PreserveVideoMemoryAllocations: 1' /proc/driver/nvidia/params &&
+    [[ ! -r /sys/module/nvidia_drm/parameters/modeset || $(</sys/module/nvidia_drm/parameters/modeset) == Y ]]; then
+    ok "NVIDIA lista para Wayland (modeset y memoria de vídeo)"
+  else
+    mal "NVIDIA sin opciones para Wayland: falta $NVIDIA_OPCIONES o reiniciar"
+  fi
+  d=$(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}' |
+    while read -r ses; do loginctl show-session "$ses" -p Type --value; done | grep -E 'wayland|x11' | head -1 || true)
+  case $d in
+    wayland) ok "Sesión gráfica en Wayland (escala propia para cada pantalla)" ;;
+    x11) ojo "Sesión gráfica en X11: una sola escala para todas las pantallas" ;;
+  esac
 
   titulo "Hardware"
   if [[ -d /sys/module/i915 ]]; then ok "Intel Iris Xe (i915)"; else mal "i915 no está cargado"; fi
@@ -674,6 +732,7 @@ main() {
   if ((EXTRAS)); then apt_instalar "${PKG_EXTRAS[@]}"; fi
   paso_nvidia
   paso_escritorio
+  paso_ajustes_gnome
   paso_chrome
   paso_cli_ia
   paso_servicios

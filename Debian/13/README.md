@@ -64,7 +64,7 @@ sudo bash lpi-debian13.sh --verificar
 | Firmware | Microcódigo Intel, WiFi, gráficos Intel, audio Cirrus CS35L41 y SOF |
 | NVIDIA | Driver con DKMS firmado para Secure Boot, `modeset` y conservación de la memoria de vídeo al suspender |
 | Audio | PipeWire y WirePlumber, con soporte Bluetooth |
-| Energía | `thermald`, `power-profiles-daemon`, `fstrim` semanal y suspensión *deep* (S3), que gasta menos batería en reposo |
+| Energía | `thermald`, `power-profiles-daemon` y `fstrim` semanal |
 | Arranque | Menú de GRUB oculto durante 1 segundo (`Esc` lo muestra), en `/etc/default/grub.d/lpi.cfg` |
 | Red | Mueve el WiFi del instalador a NetworkManager, con la misma red y clave |
 | Seguridad | Firewall `ufw` activo (entrada bloqueada) y SSH desactivado |
@@ -142,7 +142,7 @@ Si se ejecuta por SSH, el script lo detecta y conserva SSH para no cortar la con
 | Sección | Comprueba |
 |---|---|
 | Secure Boot y NVIDIA | Secure Boot, clave inscrita, firma del módulo, `nvidia-smi`, ausencia de nouveau, opciones para Wayland y tipo de sesión |
-| Hardware | Suspensión *deep*, gráficos Intel, audio SOF y firmware de los amplificadores Cirrus, Bluetooth y cámara |
+| Hardware | Gráficos Intel, audio SOF y firmware de los amplificadores Cirrus, Bluetooth y cámara |
 | Red y seguridad | WiFi, internet, SSH y firewall |
 | Sistema | Servicios fallidos, paquetes a medias, errores de firmware o de firma en el kernel |
 | Aplicaciones | Chrome, Claude Code, Antigravity y Codex |
@@ -164,7 +164,7 @@ Para descargar la versión más reciente, repite el mismo comando con `wget -O`.
 | `/etc/apt/sources.list.d/nodesource.sources` | Repositorio de Node.js |
 | `/etc/modprobe.d/nvidia-wayland.conf` | Opciones de NVIDIA para Wayland |
 | `/usr/share/glib-2.0/schemas/90_lpi.gschema.override` | Valores por defecto de GNOME |
-| `/etc/default/grub.d/lpi.cfg` | Tiempo del menú de GRUB y suspensión *deep* |
+| `/etc/default/grub.d/lpi.cfg` | Tiempo del menú de GRUB |
 | `/etc/network/interfaces` | Libera el WiFi para NetworkManager |
 | `/etc/X11/default-display-manager` y `display-manager.service` | Pantalla de inicio de sesión del escritorio elegido |
 | `/etc/xdg/baloofilerc` | Desactiva Baloo (solo KDE) |
@@ -185,14 +185,6 @@ sudo update-initramfs -u -k all
 sudo reboot
 ```
 
-**El equipo no despierta bien de la suspensión.** Vuelve a la suspensión de serie quitando la línea `mem_sleep_default=deep`:
-
-```bash
-sudo sed -i 's/ mem_sleep_default=deep//' /etc/default/grub.d/lpi.cfg
-sudo update-grub
-sudo reboot
-```
-
 **El módulo de NVIDIA no está firmado con la clave.** `--verificar` muestra el comando exacto para volver a firmarlo.
 
 **Un componente no se pudo descargar.** Si Chrome, Go, Node.js, Composer u otra herramienta no responden, el script avisa y sigue con el resto. Basta con repetirlo más tarde.
@@ -200,6 +192,10 @@ sudo reboot
 ## Problemas conocidos
 
 **"Capacidad del disco" aparece como `(null)` en Ajustes → Acerca de.** El SSD SK hynix PC801 no informa su capacidad total (`TNVMCAP = 0`) y udisks2 2.10, la versión de Debian 13, toma el tamaño de ese campo. Se corrige en udisks2 2.12, que llegará con Debian 14. El disco funciona con normalidad y `--verificar` avisa cuando la versión corregida esté disponible.
+
+**Suspensión *deep* (S3): no usar.** El equipo la anuncia, pero al despertar queda en pantalla negra y solo responde a un apagado forzado. Por eso el script mantiene la suspensión de serie (`s2idle`).
+
+**Sin hibernación con Secure Boot.** Con Secure Boot activo, el kernel de Debian entra en modo *lockdown*, que bloquea la hibernación. El script no la configura.
 
 ## Importante
 

@@ -28,8 +28,11 @@ sudo bash envy16-debian.sh --verificar
 - Pone en cola la clave de DKMS para inscribirla en la UEFI.
 - Instala un GNOME sin aplicaciones de relleno, o KDE Plasma.
 - Instala Google Chrome desde el paquete oficial y `fonts-liberation`.
+- Instala Claude Code (`claude`), Antigravity (`agy`) y Codex (`codex`) para tu usuario, con sus instaladores oficiales, y añade `~/.local/bin` al `PATH`.
 - Desactiva SSH y activa `ufw`.
 - Pasa el WiFi del instalador a NetworkManager, con la misma red y clave.
+
+Para usar las herramientas de terminal sin reiniciar, ejecuta `source ~/.bashrc`. Después inicia sesión en cada una: `gh auth login`, `claude`, `agy` y `codex`.
 
 ## Opciones
 

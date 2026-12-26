@@ -39,6 +39,12 @@ INTERFACES=/etc/network/interfaces
 DIR_NM=/etc/NetworkManager/system-connections
 COMPONENTES="main contrib non-free non-free-firmware"
 CHROME_URL=https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+# comando|instalador oficial (se instalan en ~/.local/bin del usuario)
+CLI_IA=(
+  "claude|https://claude.ai/install.sh"
+  "agy|https://antigravity.google/cli/install.sh"
+  "codex|https://chatgpt.com/codex/install.sh"
+)
 
 PKG_BASE=(
   sudo ca-certificates curl git gh pciutils usbutils rfkill
@@ -287,6 +293,66 @@ paso_chrome() {
   rm -rf "$dir"
 }
 
+# ----------------------------------------- Claude Code, Antigravity y Codex
+
+# Usuario real al que instalar las herramientas: quien usó sudo o, si se entró
+# con "su -", el único usuario normal del equipo.
+usuario_real() {
+  if [[ -n ${SUDO_USER:-} && $SUDO_USER != root ]]; then echo "$SUDO_USER"; return; fi
+  if ((EUID != 0)); then id -un; return; fi
+  getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 {n++; u = $1} END {if (n == 1) print u}'
+}
+
+# Ejecuta un comando como el usuario $1, con su HOME y un entorno limpio.
+como_usuario() {
+  local u=$1 casa shell
+  shift
+  casa=$(getent passwd "$u" | cut -d: -f6)
+  shell=$(getent passwd "$u" | cut -d: -f7)
+  (cd / && runuser -u "$u" -- env -i HOME="$casa" USER="$u" LOGNAME="$u" SHELL="$shell" \
+    TERM="${TERM:-linux}" LANG=C.UTF-8 PATH="$casa/.local/bin:/usr/local/bin:/usr/bin:/bin" \
+    CODEX_NON_INTERACTIVE=1 "$@" </dev/null)
+}
+
+# Deja ~/.local/bin en el PATH de las terminales nuevas, sin repetir la línea.
+# shellcheck disable=SC2016
+PATH_BASHRC='mkdir -p "$HOME/.local/bin"
+grep -qsE "^[^#]*PATH=.*\.local/bin" "$HOME/.bashrc" ||
+  printf "\n%s\n" "export PATH=\"\$HOME/.local/bin:\$PATH\"" >>"$HOME/.bashrc"'
+
+paso_cli_ia() {
+  titulo "Claude Code, Antigravity y Codex"
+  local u dir entrada bin url
+  u=$(usuario_real)
+  if [[ -z $u ]]; then
+    aviso "No sé para qué usuario instalarlas; ejecuta el script con sudo desde tu usuario"; return
+  fi
+  if ((SIMULAR)); then
+    for entrada in "${CLI_IA[@]}"; do echo "  [simular] como $u: ${entrada#*|}"; done
+    return
+  fi
+  if ! como_usuario "$u" bash -c "$PATH_BASHRC"; then aviso "No se pudo ajustar el PATH de $u"; fi
+  dir=$(mktemp -d)
+  chmod 755 "$dir"
+  for entrada in "${CLI_IA[@]}"; do
+    bin=${entrada%%|*} url=${entrada#*|}
+    # shellcheck disable=SC2016
+    if como_usuario "$u" sh -c 'test -x "$HOME/.local/bin/$1"' _ "$bin"; then
+      ok "$bin ya está instalado"; continue
+    fi
+    # Se descarga entero antes de ejecutarlo: un corte no deja medio script.
+    if curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$dir/$bin.sh" "$url" &&
+      [[ $(head -c 2 "$dir/$bin.sh") == '#!' ]] && chmod 644 "$dir/$bin.sh" &&
+      como_usuario "$u" timeout 900 bash "$dir/$bin.sh" &&
+      como_usuario "$u" sh -c 'test -x "$HOME/.local/bin/$1"' _ "$bin"; then
+      ok "$bin instalado para $u"
+    else
+      aviso "No se pudo instalar $bin; repite el script más tarde"
+    fi
+  done
+  rm -rf "$dir"
+}
+
 # --------------------------------------------------------------------- WiFi
 
 # Lee el valor de una opción dentro del bloque "iface $2 inet ..." de $1.
@@ -391,7 +457,7 @@ paso_servicios() {
 # ------------------------------------------------------------- verificación
 
 verificar() {
-  local fallos=0 avisos=0 k mod sb="" d video=0 malos
+  local fallos=0 avisos=0 k mod sb="" d video=0 malos u casa
   mal()  { fallo "$*"; fallos=$((fallos + 1)); }
   ojo()  { aviso "$*"; avisos=$((avisos + 1)); }
   k=$(uname -r)
@@ -450,6 +516,13 @@ verificar() {
   if [[ $(systemctl get-default) == graphical.target ]]; then
     if command -v google-chrome-stable >/dev/null; then ok "Google Chrome"; else ojo "Google Chrome no está instalado"; fi
   fi
+
+  u=$(usuario_real)
+  casa=$(getent passwd "${u:-root}" | cut -d: -f6)
+  for d in "${CLI_IA[@]}"; do
+    d=${d%%|*}
+    if [[ -x $casa/.local/bin/$d ]]; then ok "$d"; else ojo "$d no está instalado para ${u:-root}"; fi
+  done
 
   titulo "Resultado: $fallos fallos, $avisos avisos"
   ((fallos == 0))
@@ -511,6 +584,7 @@ main() {
   paso_nvidia
   paso_escritorio
   paso_chrome
+  paso_cli_ia
   paso_servicios
   paso_mok
   paso_wifi          # al final, para no arriesgar la red durante la descarga
@@ -525,6 +599,8 @@ main() {
   fi
   echo "  3. Si Secure Boot está apagado, actívalo en la BIOS (F10)"
   echo "  4. Comprueba: sudo bash $(basename "${BASH_SOURCE[0]}") --verificar"
+  echo "  5. Inicia sesión en cada herramienta: gh auth login, claude, agy, codex"
+  echo "     Para usarlas antes de reiniciar:  source ~/.bashrc"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

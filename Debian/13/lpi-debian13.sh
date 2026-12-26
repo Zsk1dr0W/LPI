@@ -24,7 +24,7 @@
 #   --forzar           Continúa aunque el equipo no sea un HP ENVY con NVIDIA
 #   --ayuda            Muestra esta ayuda
 #
-# Instala también Go, Rust, PHP, Composer, uv, Node.js y PostgreSQL.
+# Instala también Go, Rust, PHP, Composer, uv, Node.js, pnpm y PostgreSQL.
 # Se puede ejecutar varias veces. No contiene claves ni datos personales.
 
 set -Eeuo pipefail
@@ -692,6 +692,11 @@ COMPOSER_URL=https://getcomposer.org/download/latest-stable/composer.phar
 # los archivos del paquete nodejs. ~/.local/bin ya está en el PATH.
 # shellcheck disable=SC2016
 NPM_PREFIJO='[ "$(npm config get prefix)" = "$HOME/.local" ] || npm config set prefix "$HOME/.local"'
+# pnpm con su binario nativo (su script de instalación solo lo enlaza) y sus
+# comandos globales (pnpm add -g) también en ~/.local/bin.
+# shellcheck disable=SC2016
+PNPM_INSTALAR='command -v pnpm >/dev/null || npm install -g pnpm --allow-scripts=pnpm || exit 1
+[ "$(pnpm config get global-bin-dir)" = "$HOME/.local/bin" ] || pnpm config set global-bin-dir "$HOME/.local/bin"'
 
 DEV_USUARIO=(
   ".cargo/bin/cargo|https://sh.rustup.rs|-y --no-modify-path --profile minimal --component clippy,rustfmt"
@@ -820,6 +825,10 @@ paso_dev() {
     if ((SIMULAR)); then echo "  [simular] npm config set prefix ~/.local (como $u)"
     elif como_usuario "$u" bash -c "$NPM_PREFIJO"; then ok "npm -g instala en ~/.local de $u, sin sudo"
     else aviso "No se pudo ajustar la carpeta de paquetes globales de npm"; fi
+    if ((SIMULAR)); then echo "  [simular] npm install -g pnpm (como $u)"
+    elif como_usuario "$u" bash -c "$PNPM_INSTALAR"; then
+      ok "pnpm $(como_usuario "$u" pnpm --version 2>/dev/null) para $u"
+    else aviso "No se pudo instalar pnpm; repite el script más tarde"; fi
   fi
 }
 
@@ -1114,7 +1123,7 @@ verificar() {
   for d in "$GO_DIR/bin/go" /usr/bin/php "$COMPOSER" /usr/bin/node /usr/bin/npm /usr/bin/psql; do
     if [[ -x $d ]]; then ok "${d##*/}"; else ojo "${d##*/} no está instalado"; fi
   done
-  for d in "${DEV_USUARIO[@]}"; do
+  for d in "${DEV_USUARIO[@]}" .local/bin/pnpm; do
     d=${d%%|*}
     if [[ -x $casa/$d ]]; then ok "${d##*/} (${u:-root})"; else ojo "${d##*/} no está instalado para ${u:-root}"; fi
   done
@@ -1216,7 +1225,7 @@ main() {
   echo "  4. Comprueba: sudo bash $(basename "${BASH_SOURCE[0]}") --verificar"
   echo "  5. Inicia sesión en cada herramienta: gh auth login, claude, agy, codex"
   echo "     Para usarlas antes de reiniciar:  source ~/.bashrc"
-  echo "  6. Lenguajes listos: go, cargo/rustc, php, composer, uv, node/npm y psql"
+  echo "  6. Lenguajes listos: go, cargo/rustc, php, composer, uv, node/npm/pnpm y psql"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi

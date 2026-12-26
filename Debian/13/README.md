@@ -15,7 +15,7 @@
 - **NVIDIA con Secure Boot.** DKMS compila y firma el driver con una clave propia, que se inscribe en la UEFI. El script comprueba la firma de cada módulo antes de continuar.
 - **Wayland con escala por pantalla.** La pantalla del equipo y el monitor externo reciben cada uno su escala, como en Fedora.
 - **Escritorio a elección.** GNOME, KDE Plasma, XFCE o Cinnamon, sin juegos, suites ni widgets.
-- **Entorno de desarrollo listo.** Go, Rust, PHP, Composer, uv, Node.js y PostgreSQL, con `npm install -g` sin `sudo`.
+- **Entorno de desarrollo listo.** Go, Rust, PHP, Composer, uv, Node.js, pnpm y PostgreSQL, con paquetes globales sin `sudo`.
 - **Detalles de uso diario.** Chrome como único navegador, iconos de bandeja, fuentes de programación, asteriscos en la contraseña de sudo y arranque rápido.
 - **Personalización opcional.** Con `--fondo`, el fondo Debian Rojo adaptado a cada pantalla, horizontal o vertical.
 - **Firmware al día.** fwupd vigila LVFS y `--verificar` avisa cuando hay algo nuevo.
@@ -114,13 +114,14 @@ Chrome queda como navegador predeterminado para todos los usuarios (cada uno pue
 | PostgreSQL 17 | Debian | Sistema | `apt` |
 | Go | go.dev, verificado por SHA-256 | `/usr/local/go` | Repitiendo el script |
 | Node.js LTS y npm | Repositorio de NodeSource | Sistema; paquetes globales en `~/.local` | `apt` |
+| pnpm | npm, con su binario nativo para Linux | `~/.local` | `pnpm self-update` |
 | Composer | getcomposer.org, verificado por SHA-256 | `/usr/local/bin` | Repitiendo el script |
 | Rust | rustup, perfil mínimo con clippy y rustfmt | `~/.cargo` | `rustup update` |
 | uv | Instalador oficial de Astral | `~/.local/bin` | `uv self update` |
 
 PostgreSQL arranca con el equipo, escucha solo en `localhost` y tiene un rol con tu usuario para usar `psql` sin contraseña.
 
-`npm install -g` instala en `~/.local` de tu usuario, sin `sudo`. Así puedes actualizar npm antes de que NodeSource publique la versión nueva (`npm install -g npm@latest`) sin tocar los archivos del paquete `nodejs`, que gestiona `apt`.
+`npm install -g` y `pnpm add -g` instalan en `~/.local` de tu usuario, sin `sudo`. Así puedes actualizar npm antes de que NodeSource publique la versión nueva (`npm install -g npm@latest`) sin tocar los archivos del paquete `nodejs`, que gestiona `apt`.
 
 Las rutas de Go, Rust y las herramientas de tu usuario se añaden a `~/.bashrc`. Para usarlas sin abrir otra terminal, ejecuta `source ~/.bashrc`.
 
@@ -210,6 +211,7 @@ Para descargar la versión más reciente, repite el mismo comando con `wget -O`.
 | `/etc/NetworkManager/system-connections/` | Perfil del WiFi |
 | `~/.bashrc` | Rutas de las herramientas de tu usuario |
 | `~/.npmrc` | Paquetes globales de npm en `~/.local` |
+| `~/.config/pnpm/config.yaml` | Comandos globales de pnpm en `~/.local/bin` |
 
 Antes de cambiar los repositorios de Debian e `interfaces`, se guarda una copia en `/var/backups/lpi`. El registro completo de cada ejecución queda en `/var/log/lpi.log`.
 
@@ -267,7 +269,7 @@ Probado en un HP ENVY 16-h1xxx (Intel Core i9-13900H, RTX 4060) con GNOME, con `
 | Base: repositorios, firmware, NVIDIA con Secure Boot, GNOME, Chrome, herramientas de IA, firewall y WiFi | Desde una instalación *netinst* de Debian 13 |
 | Wayland con escala por pantalla, ajustes de GNOME, iconos de bandeja, fuentes, herramientas de desarrollo, fwupd, Chrome como único navegador, asteriscos de sudo y arranque rápido | Repitiendo el script sobre ese mismo sistema |
 | Audio HDMI de NVIDIA y ahorro de energía RTD3 | `--verificar` sobre el equipo, con el monitor HP Z24n G3 (sin altavoces) |
-| npm sin `sudo` | `npm install -g npm@latest` en el usuario, tras ajustar el prefijo |
+| npm y pnpm sin `sudo` | `npm install -g npm@latest`, y pnpm instalado con el npm 11 de NodeSource y con npm 12; `pnpm add -g` y `pnpm remove -g` probados |
 | Fondo Debian Rojo | Descarga y verificación SHA-256 desde GitHub con rutas de prueba; instalado en el sistema y comprobado en la pantalla del equipo y en el monitor en horizontal y en vertical |
 | Suspensión `s2idle` | Suspender y despertar: vuelven NVIDIA, el WiFi, el sonido y las dos pantallas |
 | KDE Plasma, XFCE y Cinnamon | Listas de paquetes comprobadas con `apt`; aún no instalados en el equipo |

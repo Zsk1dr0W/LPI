@@ -533,7 +533,9 @@ descargar() { # url destino
 
 paso_php_postgresql() {
   titulo "PHP $(LC_ALL=C apt-cache policy php-cli | awk -F'[:+]' '/Candidate/{print $3; exit}') y PostgreSQL (Debian)"
-  apt_instalar "${PKG_PHP[@]}" postgresql
+  # Sin recomendados: PostgreSQL arrastraría sysstat, un recolector de
+  # estadísticas que no hace falta.
+  apt_instalar --no-install-recommends "${PKG_PHP[@]}" postgresql
   ejecutar systemctl enable --now postgresql
   # Debian ya escucha solo en localhost; el rol permite usar psql sin clave.
   local u=$1

@@ -688,6 +688,11 @@ NODE_LISTA=/etc/apt/sources.list.d/nodesource.sources
 COMPOSER=/usr/local/bin/composer
 COMPOSER_URL=https://getcomposer.org/download/latest-stable/composer.phar
 # ruta en $HOME|instalador oficial|argumentos
+# npm instala los paquetes globales (-g) en ~/.local, sin sudo y sin tocar
+# los archivos del paquete nodejs. ~/.local/bin ya está en el PATH.
+# shellcheck disable=SC2016
+NPM_PREFIJO='[ "$(npm config get prefix)" = "$HOME/.local" ] || npm config set prefix "$HOME/.local"'
+
 DEV_USUARIO=(
   ".cargo/bin/cargo|https://sh.rustup.rs|-y --no-modify-path --profile minimal --component clippy,rustfmt"
   ".local/bin/uv|https://astral.sh/uv/install.sh|"
@@ -811,6 +816,11 @@ paso_dev() {
     resto=${entrada#*|}
     instalar_para_usuario "$u" "${entrada%%|*}" "${resto%%|*}" "${resto#*|}"
   done
+  if command -v npm >/dev/null; then
+    if ((SIMULAR)); then echo "  [simular] npm config set prefix ~/.local (como $u)"
+    elif como_usuario "$u" bash -c "$NPM_PREFIJO"; then ok "npm -g instala en ~/.local de $u, sin sudo"
+    else aviso "No se pudo ajustar la carpeta de paquetes globales de npm"; fi
+  fi
 }
 
 # --------------------------------------------------------------------- WiFi

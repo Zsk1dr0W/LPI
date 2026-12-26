@@ -112,12 +112,14 @@ Chrome queda como navegador predeterminado para todos los usuarios (cada uno pue
 | PHP 8.4 | Debian, con las extensiones habituales de Laravel | Sistema | `apt` |
 | PostgreSQL 17 | Debian | Sistema | `apt` |
 | Go | go.dev, verificado por SHA-256 | `/usr/local/go` | Repitiendo el script |
-| Node.js LTS y npm | Repositorio de NodeSource | Sistema | `apt` |
+| Node.js LTS y npm | Repositorio de NodeSource | Sistema; paquetes globales en `~/.local` | `apt` |
 | Composer | getcomposer.org, verificado por SHA-256 | `/usr/local/bin` | Repitiendo el script |
 | Rust | rustup, perfil mínimo con clippy y rustfmt | `~/.cargo` | `rustup update` |
 | uv | Instalador oficial de Astral | `~/.local/bin` | `uv self update` |
 
 PostgreSQL arranca con el equipo, escucha solo en `localhost` y tiene un rol con tu usuario para usar `psql` sin contraseña.
+
+`npm install -g` instala en `~/.local` de tu usuario, sin `sudo`. Así puedes actualizar npm antes de que NodeSource publique la versión nueva (`npm install -g npm@latest`) sin tocar los archivos del paquete `nodejs`, que gestiona `apt`.
 
 Las rutas de Go, Rust y las herramientas de tu usuario se añaden a `~/.bashrc`. Para usarlas sin abrir otra terminal, ejecuta `source ~/.bashrc`.
 

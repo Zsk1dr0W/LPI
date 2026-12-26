@@ -479,7 +479,7 @@ paso_fondo() {
   install -d -m 755 "$FONDO_DIR/images"
   for e in "${FONDO_IMAGENES[@]}"; do
     t=${e%% *}; suma=${e#* }
-    if echo "$suma  $FONDO_DIR/images/$t.jpg" | sha256sum -c --quiet 2>/dev/null; then :
+    if echo "$suma  $FONDO_DIR/images/$t.jpg" | sha256sum -c --quiet &>/dev/null; then :
     elif descargar "$FONDO_URL/$t.jpg" "$dir/$t.jpg" &&
          echo "$suma  $dir/$t.jpg" | sha256sum -c --quiet; then
       install -m 644 "$dir/$t.jpg" "$FONDO_DIR/images/$t.jpg"

@@ -54,6 +54,8 @@ Los scripts comprueban el modelo antes de empezar. En otros equipos se pueden us
 ```
 LPI/
 ├── README.md
+├── Fondos/                  fondos de pantalla, comunes a todas las distribuciones
+│   └── <nombre>/
 └── <Distribución>/
     └── <Versión>/
         ├── lpi-<distribución><versión>.sh

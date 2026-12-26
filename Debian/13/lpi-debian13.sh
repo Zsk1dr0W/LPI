@@ -19,6 +19,7 @@
 #   --sin-escritorio   Solo consola (tampoco instala Chrome)
 #   --con-ssh          Conserva el servidor SSH y lo permite en el firewall
 #   --extras           Añade mesa-utils, vulkan-tools, vainfo, lm-sensors, nvtop
+#   --fondo            Fondo de pantalla Debian Rojo como predeterminado (GNOME)
 #   --simular          Muestra lo que haría, sin cambiar nada (no necesita root)
 #   --forzar           Continúa aunque el equipo no sea un HP ENVY con NVIDIA
 #   --ayuda            Muestra esta ayuda
@@ -33,6 +34,7 @@ export LC_ALL=C.UTF-8
 ESCRITORIO=""       # vacío: se pregunta con un menú
 CON_SSH=0
 EXTRAS=0
+FONDO=0
 SIMULAR=0
 FORZAR=0
 MODO=instalar
@@ -445,6 +447,69 @@ paso_ajustes_gnome() {
   chmod 644 "$GNOME_OVERRIDE"
   glib-compile-schemas /usr/share/glib-2.0/schemas
   ok "Tema oscuro, botones de ventana, JetBrains Mono e iconos de bandeja"
+}
+
+# ------------------------------------------------- fondo de pantalla
+
+# Fondo Debian Rojo: una versión por proporción de pantalla, a la máxima
+# resolución de la imagen original. GNOME elige la que mejor encaja.
+FONDO_NOMBRE="Debian Rojo"
+FONDO_URL=https://raw.githubusercontent.com/Zsk1dr0W/LPI/main/Fondos/debian-rojo
+FONDO_DIR=/usr/share/backgrounds/lpi/debian-rojo
+FONDO_LISTA=/usr/share/gnome-background-properties/lpi-debian-rojo.xml
+FONDO_OVERRIDE=/usr/share/glib-2.0/schemas/91_lpi-fondo.gschema.override
+FONDO_IMAGENES=(   # tamaño  sha256
+  "5400x4320 99e84ab0e24c98cdac5befd17a5bef32378acdf101633febfb6ab5e189562df7"
+  "6912x4320 b13ab1312feb999a3e69f86f78836fb06b89d5775a9ed82564051d9979d87227"
+  "7680x3291 4cee148cfd94dbe93bd4a2964a78694a5ec47b7f4b9e75d2e6ec514a618b5f48"
+  "7680x4320 7760d0d7743f02223f1a351259bd4d3e0e18dd18adaf5ac1b89d71193cadb5ab"
+)
+
+paso_fondo() {
+  ((FONDO)) || return 0
+  if [[ $ESCRITORIO != gnome ]]; then aviso "--fondo solo se aplica con GNOME"; return 0; fi
+  titulo "Fondo de pantalla $FONDO_NOMBRE"
+  if ((SIMULAR)); then
+    echo "  [simular] descargar ${#FONDO_IMAGENES[@]} imágenes en $FONDO_DIR, verificar SHA-256"
+    echo "  [simular] escribir $FONDO_DIR/gnome-background.xml, $FONDO_LISTA y $FONDO_OVERRIDE"
+    return
+  fi
+  local e t suma dir xml tamanos=""
+  dir=$(mktemp -d)
+  install -d -m 755 "$FONDO_DIR/images"
+  for e in "${FONDO_IMAGENES[@]}"; do
+    t=${e%% *}; suma=${e#* }
+    if echo "$suma  $FONDO_DIR/images/$t.jpg" | sha256sum -c --quiet 2>/dev/null; then :
+    elif descargar "$FONDO_URL/$t.jpg" "$dir/$t.jpg" &&
+         echo "$suma  $dir/$t.jpg" | sha256sum -c --quiet; then
+      install -m 644 "$dir/$t.jpg" "$FONDO_DIR/images/$t.jpg"
+    else
+      rm -rf "$dir"; aviso "No se pudo descargar el fondo ($t); se mantiene el de Debian"; return 0
+    fi
+    tamanos+="      <size width=\"${t%x*}\" height=\"${t#*x}\">$FONDO_DIR/images/$t.jpg</size>"$'\n'
+  done
+  rm -rf "$dir"
+  xml="$FONDO_DIR/gnome-background.xml"
+  printf '<background>\n  <static>\n    <duration>8640000.0</duration>\n    <file>\n%s    </file>\n  </static>\n</background>\n' "$tamanos" >"$xml"
+  cat >"$FONDO_LISTA" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper>
+    <name>$FONDO_NOMBRE</name>
+    <filename>$xml</filename>
+    <filename-dark>$xml</filename-dark>
+    <options>zoom</options>
+    <pcolor>#4a0a26</pcolor>
+    <scolor>#12020a</scolor>
+  </wallpaper>
+</wallpapers>
+EOF
+  printf '[org.gnome.desktop.background]\npicture-uri=%s\npicture-uri-dark=%s\n\n[org.gnome.desktop.screensaver]\npicture-uri=%s\n' \
+    "'file://$xml'" "'file://$xml'" "'file://$xml'" >"$FONDO_OVERRIDE"
+  chmod 644 "$xml" "$FONDO_LISTA" "$FONDO_OVERRIDE"
+  glib-compile-schemas /usr/share/glib-2.0/schemas
+  ok "$FONDO_NOMBRE instalado y predeterminado (también en Ajustes > Apariencia)"
 }
 
 # ------------------------------------------------- fuentes y arranque
@@ -1085,6 +1150,7 @@ main() {
       --sin-escritorio) ESCRITORIO=no ;;
       --con-ssh) CON_SSH=1 ;;
       --extras) EXTRAS=1 ;;
+      --fondo) FONDO=1 ;;
       --simular) SIMULAR=1 ;;
       --forzar) FORZAR=1 ;;
       --verificar) MODO=verificar ;;
@@ -1113,6 +1179,7 @@ main() {
   paso_nvidia
   paso_escritorio
   paso_ajustes_gnome
+  paso_fondo
   paso_fuentes
   paso_chrome
   paso_cli_ia

@@ -121,6 +121,27 @@ PostgreSQL arranca con el equipo, escucha solo en `localhost` y tiene un rol con
 
 Las rutas de Go, Rust y las herramientas de tu usuario se añaden a `~/.bashrc`. Para usarlas sin abrir otra terminal, ejecuta `source ~/.bashrc`.
 
+## Personalización
+
+### Fondo de pantalla Debian Rojo
+
+Con `--fondo`, el script instala el fondo **Debian Rojo** y lo deja como predeterminado del escritorio y de la pantalla de bloqueo. También queda disponible en **Ajustes → Apariencia**, junto a los fondos de Debian, por si eliges otro.
+
+Como los fondos de Debian, no es una sola imagen sino una versión para cada proporción de pantalla. GNOME usa en cada monitor la que mejor encaja. Todas están a la máxima resolución de la imagen original y recortadas para que la curva se vea siempre completa:
+
+| Versión | Proporción | Pantallas |
+|---|---|---|
+| 7680×4320 | 16:9 (8K) | La mayoría de monitores y televisores (imagen original) |
+| 6912×4320 | 16:10 | La del ENVY 16 y monitores como el HP Z24n G3 |
+| 5400×4320 | 5:4 | Monitores cuadrados de oficina |
+| 7680×3291 | 21:9 | Monitores ultrapanorámicos |
+
+Las imágenes están en [`Fondos/debian-rojo`](../../Fondos/debian-rojo) y se descargan verificadas por SHA-256. Ocupan 6,8 MB en `/usr/share/backgrounds/lpi/debian-rojo`.
+
+```bash
+sudo bash lpi-debian13.sh --gnome --fondo
+```
+
 ## Opciones
 
 | Opción | Efecto |
@@ -132,6 +153,7 @@ Las rutas de Go, Rust y las herramientas de tu usuario se añaden a `~/.bashrc`.
 | `--sin-escritorio` | Solo consola, sin escritorio ni Chrome |
 | `--con-ssh` | Conserva el servidor SSH y lo permite en el firewall |
 | `--extras` | Añade `mesa-utils`, `vulkan-tools`, `vainfo`, `lm-sensors` y `nvtop` |
+| `--fondo` | Fondo de pantalla **Debian Rojo** como predeterminado (solo GNOME; ver Personalización) |
 | `--simular` | Muestra cada paso sin cambiar nada (no necesita root) |
 | `--verificar` | Comprueba el sistema |
 | `--forzar` | Continúa aunque el equipo no sea un HP ENVY con NVIDIA |
@@ -172,6 +194,7 @@ Para descargar la versión más reciente, repite el mismo comando con `wget -O`.
 | `/etc/apt/sources.list.d/nodesource.sources` | Repositorio de Node.js |
 | `/etc/modprobe.d/nvidia-wayland.conf` | Opciones de NVIDIA para Wayland |
 | `/usr/share/glib-2.0/schemas/90_lpi.gschema.override` | Valores por defecto de GNOME |
+| `/usr/share/backgrounds/lpi/`, `gnome-background-properties/lpi-debian-rojo.xml` y `91_lpi-fondo.gschema.override` | Fondo Debian Rojo (solo con `--fondo`) |
 | `/etc/default/grub.d/lpi.cfg` | Tiempo del menú de GRUB |
 | `/etc/xdg/mimeapps.list` | Chrome como navegador predeterminado |
 | `/etc/sudoers.d/lpi-pwfeedback` | Asteriscos en la contraseña de sudo (validado con `visudo`) |

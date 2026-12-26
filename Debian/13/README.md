@@ -127,7 +127,7 @@ Las rutas de Go, Rust y las herramientas de tu usuario se añaden a `~/.bashrc`.
 
 Con `--fondo`, el script instala el fondo **Debian Rojo** y lo deja como predeterminado del escritorio y de la pantalla de bloqueo. También queda disponible en **Ajustes → Apariencia**, junto a los fondos de Debian, por si eliges otro.
 
-Como los fondos de Debian, no es una sola imagen sino una versión para cada proporción de pantalla. GNOME usa en cada monitor la que mejor encaja. Todas están a la máxima resolución de la imagen original y recortadas para que la curva se vea siempre completa:
+Como los fondos de Debian, no es una sola imagen sino una versión para cada proporción de pantalla, horizontal y vertical. GNOME usa en cada monitor la que mejor encaja, también cuando un monitor está girado. Todas están a la máxima resolución de la imagen original:
 
 | Versión | Proporción | Pantallas |
 |---|---|---|
@@ -135,8 +135,11 @@ Como los fondos de Debian, no es una sola imagen sino una versión para cada pro
 | 6912×4320 | 16:10 | La del ENVY 16 y monitores como el HP Z24n G3 |
 | 5400×4320 | 5:4 | Monitores cuadrados de oficina |
 | 7680×3291 | 21:9 | Monitores ultrapanorámicos |
+| 2700×4320 | 10:16 vertical | Monitores 16:10 girados, como el HP Z24n G3 en vertical |
+| 2430×4320 | 9:16 vertical | Monitores 16:9 girados |
+| 2160×4320 | 1:2 vertical | Pantallas verticales más alargadas |
 
-Las imágenes están en [`Fondo`](Fondo) y se descargan verificadas por SHA-256. Ocupan 6,8 MB en `/usr/share/backgrounds/lpi/debian-rojo`.
+Las horizontales están recortadas desde la derecha, para que la curva se vea completa; las verticales, desde el centro, donde la ola tiene más brillo y se ven las líneas. Las imágenes están en [`Fondo`](Fondo) y se descargan verificadas por SHA-256. Ocupan 8,2 MB en `/usr/share/backgrounds/lpi/debian-rojo`.
 
 ```bash
 sudo bash lpi-debian13.sh --gnome --fondo

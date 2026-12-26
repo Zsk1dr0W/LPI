@@ -451,14 +451,18 @@ paso_ajustes_gnome() {
 
 # ------------------------------------------------- fondo de pantalla
 
-# Fondo Debian Rojo: una versión por proporción de pantalla, a la máxima
-# resolución de la imagen original. GNOME elige la que mejor encaja.
+# Fondo Debian Rojo: una versión por proporción de pantalla, horizontal y
+# vertical, a la máxima resolución de la imagen original. GNOME elige en cada
+# monitor la que mejor encaja, también si está girado.
 FONDO_NOMBRE="Debian Rojo"
 FONDO_URL=https://raw.githubusercontent.com/Zsk1dr0W/LPI/main/Debian/13/Fondo
 FONDO_DIR=/usr/share/backgrounds/lpi/debian-rojo
 FONDO_LISTA=/usr/share/gnome-background-properties/lpi-debian-rojo.xml
 FONDO_OVERRIDE=/usr/share/glib-2.0/schemas/91_lpi-fondo.gschema.override
-FONDO_IMAGENES=(   # tamaño  sha256
+FONDO_IMAGENES=(   # tamaño  sha256 (verticales y horizontales)
+  "2160x4320 bb13ea1d90d2cfcb76cf56d27fc2299d1be00123d29555930d7d565f826f01d5"
+  "2430x4320 2ece7a0930c3e69fb0b26c635abf63026f4b425ef5e7b3b93093543ea69bdcdd"
+  "2700x4320 c1a7d6590738edd2fef2053cce913307ecf247c9a21f7ab1af7fa313aca5e699"
   "5400x4320 99e84ab0e24c98cdac5befd17a5bef32378acdf101633febfb6ab5e189562df7"
   "6912x4320 b13ab1312feb999a3e69f86f78836fb06b89d5775a9ed82564051d9979d87227"
   "7680x3291 4cee148cfd94dbe93bd4a2964a78694a5ec47b7f4b9e75d2e6ec514a618b5f48"

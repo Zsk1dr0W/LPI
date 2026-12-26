@@ -15,8 +15,9 @@
 - **NVIDIA con Secure Boot.** DKMS compila y firma el driver con una clave propia, que se inscribe en la UEFI. El script comprueba la firma de cada módulo antes de continuar.
 - **Wayland con escala por pantalla.** La pantalla del equipo y el monitor externo reciben cada uno su escala, como en Fedora.
 - **Escritorio a elección.** GNOME, KDE Plasma, XFCE o Cinnamon, sin juegos, suites ni widgets.
-- **Entorno de desarrollo listo.** Go, Rust, PHP, Composer, uv, Node.js y PostgreSQL.
+- **Entorno de desarrollo listo.** Go, Rust, PHP, Composer, uv, Node.js y PostgreSQL, con `npm install -g` sin `sudo`.
 - **Detalles de uso diario.** Chrome como único navegador, iconos de bandeja, fuentes de programación, asteriscos en la contraseña de sudo y arranque rápido.
+- **Personalización opcional.** Con `--fondo`, el fondo Debian Rojo adaptado a cada pantalla, horizontal o vertical.
 - **Firmware al día.** fwupd vigila LVFS y `--verificar` avisa cuando hay algo nuevo.
 - **Seguro de repetir.** Detecta lo que ya está instalado y no lo vuelve a tocar.
 - **Verificación integrada.** `--verificar` revisa hardware, drivers, red, seguridad y herramientas.
@@ -208,6 +209,7 @@ Para descargar la versión más reciente, repite el mismo comando con `wget -O`.
 | `/etc/xdg/baloofilerc` | Desactiva Baloo (solo KDE) |
 | `/etc/NetworkManager/system-connections/` | Perfil del WiFi |
 | `~/.bashrc` | Rutas de las herramientas de tu usuario |
+| `~/.npmrc` | Paquetes globales de npm en `~/.local` |
 
 Antes de cambiar los repositorios de Debian e `interfaces`, se guarda una copia en `/var/backups/lpi`. El registro completo de cada ejecución queda en `/var/log/lpi.log`.
 
@@ -264,5 +266,8 @@ Probado en un HP ENVY 16-h1xxx (Intel Core i9-13900H, RTX 4060) con GNOME, con `
 |---|---|
 | Base: repositorios, firmware, NVIDIA con Secure Boot, GNOME, Chrome, herramientas de IA, firewall y WiFi | Desde una instalación *netinst* de Debian 13 |
 | Wayland con escala por pantalla, ajustes de GNOME, iconos de bandeja, fuentes, herramientas de desarrollo, fwupd, Chrome como único navegador, asteriscos de sudo y arranque rápido | Repitiendo el script sobre ese mismo sistema |
+| Audio HDMI de NVIDIA y ahorro de energía RTD3 | `--verificar` sobre el equipo, con el monitor HP Z24n G3 (sin altavoces) |
+| npm sin `sudo` | `npm install -g npm@latest` en el usuario, tras ajustar el prefijo |
+| Fondo Debian Rojo | Descarga y verificación SHA-256 desde GitHub con rutas de prueba; instalado en el sistema y comprobado en la pantalla del equipo y en el monitor en horizontal y en vertical |
 | Suspensión `s2idle` | Suspender y despertar: vuelven NVIDIA, el WiFi, el sonido y las dos pantallas |
 | KDE Plasma, XFCE y Cinnamon | Listas de paquetes comprobadas con `apt`; aún no instalados en el equipo |

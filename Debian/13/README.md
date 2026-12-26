@@ -16,6 +16,8 @@
 - **Wayland con escala por pantalla.** La pantalla del equipo y el monitor externo reciben cada uno su escala, como en Fedora.
 - **Escritorio a elección.** GNOME, KDE Plasma, XFCE o Cinnamon, sin juegos, suites ni widgets.
 - **Entorno de desarrollo listo.** Go, Rust, PHP, Composer, uv, Node.js y PostgreSQL.
+- **Detalles de uso diario.** Chrome como único navegador, iconos de bandeja, fuentes de programación, asteriscos en la contraseña de sudo y arranque rápido.
+- **Firmware al día.** fwupd vigila LVFS y `--verificar` avisa cuando hay algo nuevo.
 - **Seguro de repetir.** Detecta lo que ya está instalado y no lo vuelve a tocar.
 - **Verificación integrada.** `--verificar` revisa hardware, drivers, red, seguridad y herramientas.
 
@@ -88,9 +90,7 @@ Se instala sin paquetes recomendados. GNOME es la referencia; los demás llevan 
 | Cámara | Cámara | Kamoso | Cámara | Cámara |
 | Imágenes / PDF | Loupe / Evince | Gwenview / Okular | Ristretto / Atril | Loupe / Evince |
 
-Todos incluyen impresión, códecs y fuentes Noto. El navegador es Google Chrome (ver Aplicaciones). KDE, XFCE y Cinnamon añaden capturas de pantalla y un descompresor, que GNOME ya trae integrados. En KDE se desactiva el indexador de archivos Baloo.
-
-Todos los escritorios incluyen las fuentes de programación **JetBrains Mono** y **Fira Code**, con ligaduras.
+Todos incluyen impresión, códecs, fuentes Noto y las fuentes de programación **JetBrains Mono** y **Fira Code**, con ligaduras. El navegador es Google Chrome (ver Aplicaciones). KDE, XFCE y Cinnamon añaden capturas de pantalla y un descompresor, que GNOME ya trae integrados. En KDE se desactiva el indexador de archivos Baloo.
 
 En GNOME quedan por defecto, para todos los usuarios: el **tema oscuro**, los botones de **minimizar, maximizar y cerrar**, **JetBrains Mono** como fuente monoespaciada y los **iconos de bandeja** en la barra superior (extensión AppIndicator), que necesitan aplicaciones como Discord, Dropbox o los clientes VPN. Cada usuario puede cambiarlos en Ajustes o en Extensiones.
 
@@ -156,7 +156,11 @@ Con `sudo` revisa también el firewall a fondo y los mensajes del kernel.
 
 ## Repetir y actualizar
 
-El script se puede ejecutar las veces que quieras. Lo que ya está instalado se detecta y se deja como está; tus ajustes personales de GNOME y tus archivos de configuración se conservan. Al repetirlo, Go y Composer se actualizan a su última versión.
+El script se puede ejecutar las veces que quieras. Lo que ya está instalado se detecta y se deja como está; tus ajustes personales de GNOME y tus archivos de configuración se conservan. Al repetirlo:
+
+- Go y Composer se actualizan a su última versión.
+- Se aplican las novedades del script. Si vienes de una versión anterior, desinstala lo que ya no forma parte de él (Firefox y `sysstat`) junto con sus dependencias huérfanas, y reconoce los nombres antiguos de sus archivos para no duplicar nada.
+- Los cambios de GNOME, como una extensión nueva, se activan al cerrar sesión y volver a entrar.
 
 Para descargar la versión más reciente, repite el mismo comando con `wget -O`. Sin `-O`, wget guarda la versión nueva como `lpi-debian13.sh.1` y conserva la anterior.
 
@@ -193,6 +197,8 @@ sudo reboot
 
 **El módulo de NVIDIA no está firmado con la clave.** `--verificar` muestra el comando exacto para volver a firmarlo.
 
+**El equipo no suspende.** Alguna aplicación lo está impidiendo; lo más habitual es una pestaña de Chrome reproduciendo audio o vídeo, aunque su ventana no esté a la vista. `systemd-inhibit --list` muestra quién bloquea la suspensión.
+
 **Un componente no se pudo descargar.** Si Chrome, Go, Node.js, Composer u otra herramienta no responden, el script avisa y sigue con el resto. Basta con repetirlo más tarde.
 
 ## Actualizar firmware
@@ -222,4 +228,11 @@ Hoy LVFS no tiene firmware para este modelo ni para su SSD: HP distribuye las ac
 
 ## Estado
 
-Probado en un HP ENVY 16-h1xxx (Intel Core i9-13900H, RTX 4060) con GNOME. La base del script se ejecutó desde una instalación *netinst* de Debian 13; lo añadido después (Wayland, ajustes de GNOME y herramientas de desarrollo) se probó repitiendo el script sobre ese mismo sistema. Las listas de paquetes de KDE Plasma, XFCE y Cinnamon están comprobadas con `apt`, pero aún no se han instalado en el equipo.
+Probado en un HP ENVY 16-h1xxx (Intel Core i9-13900H, RTX 4060) con GNOME, con `--verificar` en **0 fallos y 0 avisos**.
+
+| Parte | Cómo se probó |
+|---|---|
+| Base: repositorios, firmware, NVIDIA con Secure Boot, GNOME, Chrome, herramientas de IA, firewall y WiFi | Desde una instalación *netinst* de Debian 13 |
+| Wayland con escala por pantalla, ajustes de GNOME, iconos de bandeja, fuentes, herramientas de desarrollo, fwupd, Chrome como único navegador, asteriscos de sudo y arranque rápido | Repitiendo el script sobre ese mismo sistema |
+| Suspensión `s2idle` | Suspender y despertar: vuelven NVIDIA, el WiFi, el sonido y las dos pantallas |
+| KDE Plasma, XFCE y Cinnamon | Listas de paquetes comprobadas con `apt`; aún no instalados en el equipo |

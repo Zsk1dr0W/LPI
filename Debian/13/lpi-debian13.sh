@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 #
-# envy16-debian.sh - Prepara un Debian 13 (Trixie) mínimo en un HP ENVY 16
-#                    (Intel 13.ª gen + Iris Xe + NVIDIA RTX + Cirrus CS35L41)
-#                    con el driver privativo de NVIDIA y Secure Boot activo.
+# lpi-debian13.sh - LPI (Linux Post Install) para Debian 13 (Trixie)
+#                   Prepara un Debian 13 mínimo en un HP ENVY 16
+#                   (Intel 13.ª gen + Iris Xe + NVIDIA RTX + Cirrus CS35L41)
+#                   con el driver privativo de NVIDIA y Secure Boot activo.
 #
 # Uso (desde tty1, tras una instalación mínima con internet):
-#   wget -O envy16-debian.sh https://raw.githubusercontent.com/Zsk1dr0W/envy16-debian/main/envy16-debian.sh
-#   sudo bash envy16-debian.sh                  Instala todo; pregunta qué escritorio
-#   sudo bash envy16-debian.sh --verificar      Comprueba todo tras reiniciar
+#   wget -O lpi-debian13.sh https://raw.githubusercontent.com/Zsk1dr0W/LPI/main/Debian/13/lpi-debian13.sh
+#   sudo bash lpi-debian13.sh                   Instala todo; pregunta qué escritorio
+#   sudo bash lpi-debian13.sh --verificar       Comprueba todo tras reiniciar
 #
 # Opciones:
 #   Sin ninguna de las cinco siguientes, muestra un menú para elegir escritorio.
@@ -36,8 +37,9 @@ SIMULAR=0
 FORZAR=0
 MODO=instalar
 
-DIR_RESPALDO=/var/backups/envy16-debian
-REGISTRO=/var/log/envy16-debian.log
+DIR_RESPALDO=/var/backups/lpi
+DIR_RESPALDO_ANTIGUO=/var/backups/envy16-debian   # versiones anteriores del script
+REGISTRO=/var/log/lpi.log
 MOK_CLAVE=/var/lib/dkms/mok.key
 MOK_CERT=/var/lib/dkms/mok.pub
 INTERFACES=/etc/network/interfaces
@@ -221,7 +223,7 @@ modulo_firmado_con() {
 # módulos se llaman nvidia-current*. La memoria de vídeo se guarda en
 # /var/tmp al suspender: /tmp es RAM en Debian 13.
 NVIDIA_OPCIONES=/etc/modprobe.d/nvidia-wayland.conf
-NVIDIA_OPCIONES_TEXTO="# envy16-debian: Wayland con NVIDIA (escala propia para cada pantalla)
+NVIDIA_OPCIONES_TEXTO="# LPI: Wayland con NVIDIA (escala propia para cada pantalla)
 options nvidia-current-drm modeset=1
 options nvidia-current NVreg_PreserveVideoMemoryAllocations=1 NVreg_TemporaryFilePath=/var/tmp
 "
@@ -389,7 +391,8 @@ paso_escritorio() {
 
 # Valores por defecto de GNOME para todos los usuarios. Cada uno puede
 # cambiarlos después en Ajustes o con gsettings; no pisan lo ya personalizado.
-GNOME_OVERRIDE=/usr/share/glib-2.0/schemas/90_envy16-debian.gschema.override
+GNOME_OVERRIDE=/usr/share/glib-2.0/schemas/90_lpi.gschema.override
+GNOME_OVERRIDE_ANTIGUO=/usr/share/glib-2.0/schemas/90_envy16-debian.gschema.override
 GNOME_AJUSTES="[org.gnome.desktop.interface]
 color-scheme='prefer-dark'
 
@@ -406,6 +409,7 @@ paso_ajustes_gnome() {
     echo "  [simular] glib-compile-schemas /usr/share/glib-2.0/schemas"
     return
   fi
+  rm -f "$GNOME_OVERRIDE_ANTIGUO"   # nombre usado por versiones anteriores
   printf '%s' "$GNOME_AJUSTES" >"$GNOME_OVERRIDE"
   chmod 644 "$GNOME_OVERRIDE"
   glib-compile-schemas /usr/share/glib-2.0/schemas
@@ -524,8 +528,8 @@ DEV_USUARIO=(
   ".local/bin/uv|https://astral.sh/uv/install.sh|"
 )
 # shellcheck disable=SC2016
-DEV_BASHRC='grep -qs "envy16-debian: Go y Rust" "$HOME/.bashrc" ||
-  printf "\n%s\n%s\n" "# envy16-debian: Go y Rust" "export PATH=\"\$PATH:/usr/local/go/bin:\$HOME/go/bin:\$HOME/.cargo/bin\"" >>"$HOME/.bashrc"'
+DEV_BASHRC='grep -qsE "(LPI|envy16-debian): Go y Rust" "$HOME/.bashrc" ||
+  printf "\n%s\n%s\n" "# LPI: Go y Rust" "export PATH=\"\$PATH:/usr/local/go/bin:\$HOME/go/bin:\$HOME/.cargo/bin\"" >>"$HOME/.bashrc"'
 
 descargar() { # url destino
   curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$2" "$1"
@@ -845,9 +849,11 @@ verificar() {
       grep -iE 'cs35l41.*(fail|error)|module verification failed|Loading of .*module.* is rejected|failed to load firmware' | head -5 || true)
     if [[ -z $malos ]]; then ok "Sin errores de firmware ni de firma en el kernel"
     else ojo "Mensajes del kernel por revisar:"; printf '%s\n' "$malos"; fi
-    if compgen -G "$DIR_RESPALDO/interfaces.*" >/dev/null; then
-      ojo "Queda una copia con la clave del WiFi. Si todo va bien: sudo rm $DIR_RESPALDO/interfaces.*"
-    fi
+    for d in "$DIR_RESPALDO" "$DIR_RESPALDO_ANTIGUO"; do
+      if compgen -G "$d/interfaces.*" >/dev/null; then
+        ojo "Queda una copia con la clave del WiFi. Si todo va bien: sudo rm $d/interfaces.*"
+      fi
+    done
   else
     aviso "Ejecútalo con sudo para revisar también el firewall y el kernel"
   fi

@@ -1,0 +1,200 @@
+# LPI · Debian 13 (Trixie)
+
+### Debian 13 a punto en el HP ENVY 16, en un solo comando
+
+[← LPI](../../README.md)
+
+`lpi-debian13.sh` convierte una instalación mínima de **Debian 13 (Trixie)** en un sistema de trabajo completo para el **HP ENVY 16**: driver privativo de NVIDIA con **Secure Boot activo**, escritorio a elección sin aplicaciones de relleno, herramientas de desarrollo y una comprobación final de todo el equipo.
+
+![Debian 13](https://img.shields.io/badge/Debian-13%20Trixie-A81D33?logo=debian&logoColor=white)
+![Secure Boot](https://img.shields.io/badge/Secure%20Boot-activo-2E7D32)
+![Bash](https://img.shields.io/badge/Bash-script-4EAA25?logo=gnubash&logoColor=white)
+
+## Características
+
+- **NVIDIA con Secure Boot.** DKMS compila y firma el driver con una clave propia, que se inscribe en la UEFI. El script comprueba la firma de cada módulo antes de continuar.
+- **Wayland con escala por pantalla.** La pantalla del equipo y el monitor externo reciben cada uno su escala, como en Fedora.
+- **Escritorio a elección.** GNOME, KDE Plasma, XFCE o Cinnamon, sin juegos, suites ni widgets.
+- **Entorno de desarrollo listo.** Go, Rust, PHP, Composer, uv, Node.js y PostgreSQL.
+- **Seguro de repetir.** Detecta lo que ya está instalado y no lo vuelve a tocar.
+- **Verificación integrada.** `--verificar` revisa hardware, drivers, red, seguridad y herramientas.
+
+## Requisitos
+
+| | |
+|---|---|
+| Equipo | HP ENVY 16 con NVIDIA (probado en el ENVY 16-h1xxx con RTX 4060) |
+| Sistema | Debian 13 instalado con la ISO *netinst*, sin entorno de escritorio |
+| Arranque | Modo UEFI, arquitectura amd64 |
+| Red | Internet durante la instalación; el WiFi configurado en el instalador sirve |
+| Usuario | Una cuenta con `sudo`, o acceso como root con `su -` |
+
+Otros equipos se pueden usar con `--forzar`, bajo tu responsabilidad.
+
+## Instalación
+
+**1. Descarga y ejecuta el script** desde la consola, con tu usuario:
+
+```bash
+wget -O lpi-debian13.sh https://raw.githubusercontent.com/Zsk1dr0W/LPI/main/Debian/13/lpi-debian13.sh
+sudo bash lpi-debian13.sh
+```
+
+Al empezar, pregunta qué escritorio instalar. Más adelante pide una **contraseña temporal** para inscribir la clave de Secure Boot: usa solo letras y números, porque la pantalla donde se confirma suele tener el teclado en inglés.
+
+**2. Reinicia** con `sudo reboot`. Aparece una pantalla azul (MOK Manager): elige **Enroll MOK → Continue → Yes**, escribe la contraseña temporal y luego **Reboot**.
+
+**3. Activa Secure Boot** en la BIOS (F10) si estaba apagado.
+
+**4. Comprueba el resultado:**
+
+```bash
+sudo bash lpi-debian13.sh --verificar
+```
+
+**5. Inicia sesión** en las herramientas que lo requieren: `gh auth login`, `claude`, `agy` y `codex`.
+
+## Qué instala
+
+### Sistema y hardware
+
+| Área | Detalle |
+|---|---|
+| Repositorios | Activa `contrib`, `non-free` y `non-free-firmware`, y actualiza el sistema |
+| Firmware | Microcódigo Intel, WiFi, gráficos Intel, audio Cirrus CS35L41 y SOF |
+| NVIDIA | Driver con DKMS firmado para Secure Boot, `modeset` y conservación de la memoria de vídeo al suspender |
+| Audio | PipeWire y WirePlumber, con soporte Bluetooth |
+| Energía | `thermald`, `power-profiles-daemon` y `fstrim` semanal |
+| Red | Mueve el WiFi del instalador a NetworkManager, con la misma red y clave |
+| Seguridad | Firewall `ufw` activo (entrada bloqueada) y SSH desactivado |
+| Utilidades | `git`, `gh`, `curl` y `build-essential` |
+
+### Escritorio
+
+Se instala sin paquetes recomendados. GNOME es la referencia; los demás llevan el equivalente de cada aplicación suya.
+
+| | GNOME | KDE Plasma | XFCE | Cinnamon |
+|---|---|---|---|---|
+| Sesión | Wayland | Wayland | X11 | X11 |
+| Terminal | Terminal | Konsole | Terminal XFCE | Terminal |
+| Archivos | Nautilus | Dolphin | Thunar | Nemo |
+| Editor de texto | Editor de texto | Kate | Mousepad | Editor de texto |
+| Monitor del sistema | Monitor del sistema | Monitor del sistema | Gestor de tareas | Monitor del sistema |
+| Discos | Discos | Partition Manager | Discos | Discos |
+| Calculadora | Calculadora | KCalc | Calculadora | Calculadora |
+| Cámara | Cámara | Kamoso | Cámara | Cámara |
+| Imágenes / PDF | Loupe / Evince | Gwenview / Okular | Ristretto / Atril | Loupe / Evince |
+
+Todos incluyen Firefox, impresión, códecs y fuentes Noto. KDE, XFCE y Cinnamon añaden capturas de pantalla y un descompresor, que GNOME ya trae integrados. En KDE se desactiva el indexador de archivos Baloo.
+
+En GNOME quedan por defecto, para todos los usuarios, el **tema oscuro** y los botones de **minimizar, maximizar y cerrar**. Cada usuario puede cambiarlos en Ajustes.
+
+### Aplicaciones
+
+| Aplicación | Origen | Actualización |
+|---|---|---|
+| Google Chrome | Paquete oficial de Google | `apt` |
+| Claude Code (`claude`) | Instalador oficial, en tu usuario | La de la propia herramienta |
+| Antigravity (`agy`) | Instalador oficial, en tu usuario | La de la propia herramienta |
+| Codex (`codex`) | Instalador oficial, en tu usuario | La de la propia herramienta |
+
+### Desarrollo
+
+| Herramienta | Origen | Ubicación | Actualización |
+|---|---|---|---|
+| PHP 8.4 | Debian, con las extensiones habituales de Laravel | Sistema | `apt` |
+| PostgreSQL 17 | Debian | Sistema | `apt` |
+| Go | go.dev, verificado por SHA-256 | `/usr/local/go` | Repitiendo el script |
+| Node.js LTS y npm | Repositorio de NodeSource | Sistema | `apt` |
+| Composer | getcomposer.org, verificado por SHA-256 | `/usr/local/bin` | Repitiendo el script |
+| Rust | rustup, perfil mínimo con clippy y rustfmt | `~/.cargo` | `rustup update` |
+| uv | Instalador oficial de Astral | `~/.local/bin` | `uv self update` |
+
+PostgreSQL arranca con el equipo, escucha solo en `localhost` y tiene un rol con tu usuario para usar `psql` sin contraseña.
+
+Las rutas de Go, Rust y las herramientas de tu usuario se añaden a `~/.bashrc`. Para usarlas sin abrir otra terminal, ejecuta `source ~/.bashrc`.
+
+## Opciones
+
+| Opción | Efecto |
+|---|---|
+| `--gnome` | Instala GNOME sin mostrar el menú |
+| `--kde` | Instala KDE Plasma sin mostrar el menú |
+| `--xfce` | Instala XFCE sin mostrar el menú |
+| `--cinnamon` | Instala Cinnamon sin mostrar el menú |
+| `--sin-escritorio` | Solo consola, sin escritorio ni Chrome |
+| `--con-ssh` | Conserva el servidor SSH y lo permite en el firewall |
+| `--extras` | Añade `mesa-utils`, `vulkan-tools`, `vainfo`, `lm-sensors` y `nvtop` |
+| `--simular` | Muestra cada paso sin cambiar nada (no necesita root) |
+| `--verificar` | Comprueba el sistema |
+| `--forzar` | Continúa aunque el equipo no sea un HP ENVY con NVIDIA |
+| `--ayuda` | Muestra la ayuda |
+
+Si se ejecuta por SSH, el script lo detecta y conserva SSH para no cortar la conexión.
+
+## Verificación
+
+`--verificar` revisa el equipo por secciones y termina con un recuento de fallos y avisos:
+
+| Sección | Comprueba |
+|---|---|
+| Secure Boot y NVIDIA | Secure Boot, clave inscrita, firma del módulo, `nvidia-smi`, ausencia de nouveau, opciones para Wayland y tipo de sesión |
+| Hardware | Gráficos Intel, audio SOF, amplificadores Cirrus, Bluetooth y cámara |
+| Red y seguridad | WiFi, internet, SSH y firewall |
+| Sistema | Servicios fallidos, paquetes a medias, errores de firmware o de firma en el kernel |
+| Aplicaciones | Chrome, Claude Code, Antigravity y Codex |
+| Desarrollo | Cada herramienta, y que PostgreSQL esté activo solo en `localhost` |
+
+Con `sudo` revisa también el firewall a fondo y los mensajes del kernel.
+
+## Repetir y actualizar
+
+El script se puede ejecutar las veces que quieras. Lo que ya está instalado se detecta y se deja como está; tus ajustes personales de GNOME y tus archivos de configuración se conservan. Al repetirlo, Go y Composer se actualizan a su última versión.
+
+Para descargar la versión más reciente, repite el mismo comando con `wget -O`. Sin `-O`, wget guarda la versión nueva como `lpi-debian13.sh.1` y conserva la anterior.
+
+## Archivos que modifica
+
+| Archivo | Motivo |
+|---|---|
+| `/etc/apt/sources.list` o `debian.sources` | Componentes `contrib`, `non-free` y `non-free-firmware` |
+| `/etc/apt/sources.list.d/nodesource.sources` | Repositorio de Node.js |
+| `/etc/modprobe.d/nvidia-wayland.conf` | Opciones de NVIDIA para Wayland |
+| `/usr/share/glib-2.0/schemas/90_lpi.gschema.override` | Valores por defecto de GNOME |
+| `/etc/network/interfaces` | Libera el WiFi para NetworkManager |
+| `/etc/X11/default-display-manager` y `display-manager.service` | Pantalla de inicio de sesión del escritorio elegido |
+| `/etc/xdg/baloofilerc` | Desactiva Baloo (solo KDE) |
+| `/etc/NetworkManager/system-connections/` | Perfil del WiFi |
+| `~/.bashrc` | Rutas de las herramientas de tu usuario |
+
+Antes de cambiar los repositorios de Debian e `interfaces`, se guarda una copia en `/var/backups/lpi`. El registro completo de cada ejecución queda en `/var/log/lpi.log`.
+
+## Solución de problemas
+
+**La pantalla azul no apareció o se pasó sin elegir nada.** Vuelve a ejecutar el script y reinicia: la clave queda de nuevo en cola.
+
+**Pantalla negra después de reiniciar.** Cambia a una consola con `Ctrl+Alt+F3`, inicia sesión y quita las opciones de NVIDIA para Wayland:
+
+```bash
+sudo rm /etc/modprobe.d/nvidia-wayland.conf
+sudo update-initramfs -u -k all
+sudo reboot
+```
+
+**El módulo de NVIDIA no está firmado con la clave.** `--verificar` muestra el comando exacto para volver a firmarlo.
+
+**Un componente no se pudo descargar.** Si Chrome, Go, Node.js, Composer u otra herramienta no responden, el script avisa y sigue con el resto. Basta con repetirlo más tarde.
+
+## Problemas conocidos
+
+**"Capacidad del disco" aparece como `(null)` en Ajustes → Acerca de.** El SSD SK hynix PC801 no informa su capacidad total (`TNVMCAP = 0`) y udisks2 2.10, la versión de Debian 13, toma el tamaño de ese campo. Se corrige en udisks2 2.12, que llegará con Debian 14. El disco funciona con normalidad y `--verificar` avisa cuando la versión corregida esté disponible.
+
+## Importante
+
+- No borres `/var/lib/dkms/mok.key` ni `/var/lib/dkms/mok.pub`: firman el driver de NVIDIA en cada kernel nuevo.
+- La copia de `interfaces` en `/var/backups/lpi` contiene la clave del WiFi. Bórrala cuando todo funcione; `--verificar` lo recuerda.
+- El script no contiene claves ni datos personales.
+
+## Estado
+
+Probado en un HP ENVY 16-h1xxx (Intel Core i9-13900H, RTX 4060) con GNOME. La base del script se ejecutó desde una instalación *netinst* de Debian 13; lo añadido después (Wayland, ajustes de GNOME y herramientas de desarrollo) se probó repitiendo el script sobre ese mismo sistema. Las listas de paquetes de KDE Plasma, XFCE y Cinnamon están comprobadas con `apt`, pero aún no se han instalado en el equipo.
